@@ -73,8 +73,15 @@ jobs:
           python3 native/usenet/scripts/fetch_prebuilts.py
           python3 native/usenet/scripts/check_prebuilts.py
 
-      - name: Test updater and Usenet and build fullDebug + fullRelease APKs
-        run: ./gradlew :app:testFullDebugUnitTest --tests 'com.nuvio.tv.updater.*' --tests '*Usenet*' --tests '*Newznab*' --tests '*NntpProvider*' --tests '*UnplayableReleases*' --tests '*StreamFallbackSession*' --tests '*StreamAutoPlaySelector*' --tests '*StreamRepositoryPluginIsolation*' --tests '*PlayerPlayPauseTest' --tests '*PlayerStartupPlaybackPolicyTest' :app:assembleFullDebug :app:assembleFullRelease --stacktrace
+      - name: Test updater and Usenet and build fullDebug APK
+        env:
+          GRADLE_OPTS: "-Xmx6144m -Dorg.gradle.jvmargs=-Xmx6144m"
+        run: ./gradlew :app:testFullDebugUnitTest --tests 'com.nuvio.tv.updater.*' --tests '*Usenet*' --tests '*Newznab*' --tests '*NntpProvider*' --tests '*UnplayableReleases*' --tests '*StreamFallbackSession*' --tests '*StreamAutoPlaySelector*' --tests '*StreamRepositoryPluginIsolation*' --tests '*PlayerPlayPauseTest' --tests '*PlayerStartupPlaybackPolicyTest' :app:assembleFullDebug --no-daemon --stacktrace
+
+      - name: Build fullRelease APK
+        env:
+          GRADLE_OPTS: "-Xmx6144m -Dorg.gradle.jvmargs=-Xmx6144m"
+        run: ./gradlew :app:assembleFullRelease --no-daemon --stacktrace
 
       - name: Upload fullDebug + fullRelease APKs
         uses: actions/upload-artifact@v7
