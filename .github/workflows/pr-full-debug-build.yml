@@ -86,9 +86,9 @@ jobs:
       - name: Upload fullDebug + fullRelease APKs
         uses: actions/upload-artifact@v7
         with:
+          name: maxstream-tv-apks
           path: |
             app/build/outputs/apk/full/debug/*.apk
             app/build/outputs/apk/full/release/*.apk
-          archive: false
           if-no-files-found: error
           retention-days: 7
