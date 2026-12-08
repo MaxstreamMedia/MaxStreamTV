@@ -240,6 +240,7 @@ fun AddonManagerScreen(
         return
     }
     val isEssential = experienceMode == ExperienceMode.ESSENTIAL
+    val entitlement by com.nuvio.tv.core.billing.EntitlementRepository.entitlement.collectAsState()
     val webConfigMode = viewModel.webConfigMode(experienceMode ?: ExperienceMode.ADVANCED)
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -548,7 +549,29 @@ fun AddonManagerScreen(
                     }
             }
 
-            if (!viewModel.isReadOnly) {
+            if (!viewModel.isReadOnly && !entitlement.allowCustomAddons) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = NuvioTheme.colors.BackgroundCard),
+                    shape = RoundedCornerShape(NuvioTheme.radii.md)
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            text = "Managed Addons",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = NuvioTheme.colors.TextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Your addons are managed and synced automatically by your MaxStream plan (${entitlement.displayPlanName}). Custom addon installation is disabled on this plan.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NuvioTheme.colors.TextSecondary
+                        )
+                    }
+                }
+            }
+
+            if (!viewModel.isReadOnly && entitlement.allowCustomAddons) {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -674,6 +697,7 @@ fun AddonManagerScreen(
 
             }
 
+            if (!viewModel.isReadOnly && entitlement.allowCustomAddons) {
                     ManageFromPhoneCard(
                     subtitle = manageFromPhoneSubtitle,
                     onClick = { viewModel.startQrMode(webConfigMode) },
@@ -688,6 +712,7 @@ fun AddonManagerScreen(
                         }
                     }
                 )
+            }
 
             if (!viewModel.isReadOnly && !isEssential && hasHomeVisibleCatalogs) {
                     CatalogOrderEntryCard(

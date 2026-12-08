@@ -119,6 +119,7 @@ class AuthManager @Inject constructor(
                             } else if (validateAuthenticatedSession(force = false)) {
                                 _authState.value = AuthState.FullAccount(userId = user.id, email = user.email!!)
                                 authSessionNoticeDataStore.markNuvioAuthenticated()
+                                com.nuvio.tv.core.billing.EntitlementRepository.refreshAsync(postgrest)
                             }
                         } else {
                             clearInvalidRemoteSession()
@@ -271,6 +272,7 @@ class AuthManager @Inject constructor(
         cachedEffectiveUserId = null
         cachedEffectiveUserSourceUserId = null
         _authState.value = AuthState.SignedOut
+        com.nuvio.tv.core.billing.EntitlementRepository.clear()
         accountLocalDataResetService.clearAfterSignOut()
     }
 

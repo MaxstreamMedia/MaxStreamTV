@@ -116,6 +116,7 @@ fun PluginScreen(
     onBackPress: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val entitlement by com.nuvio.tv.core.billing.EntitlementRepository.entitlement.collectAsState()
 
     BackHandler { onBackPress() }
 
@@ -227,7 +228,31 @@ fun PluginScreenContent(
                 }
             }
 
-            if (!viewModel.isReadOnly) {
+            if (!viewModel.isReadOnly && !entitlement.allowCustomPlugins) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = NuvioTheme.colors.BackgroundCard),
+                        shape = RoundedCornerShape(NuvioTheme.radii.md)
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(
+                                text = "Managed Extensions",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = NuvioTheme.colors.TextPrimary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Extensions are managed and synced automatically by your MaxStream plan (${entitlement.displayPlanName}). Custom repository installation is disabled on this plan.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = NuvioTheme.colors.TextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!viewModel.isReadOnly && entitlement.allowCustomPlugins) {
                 item {
                     AddRepositoryInline(
                         url = repoUrl,
