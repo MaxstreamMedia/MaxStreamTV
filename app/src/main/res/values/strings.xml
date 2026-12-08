@@ -445,8 +445,8 @@
 <string name="update_channel_beta_description">Early updates that may contain bugs, break features, or behave unexpectedly.</string>
 <string name="about_privacy_policy">Privacy Policy</string>
 <string name="about_privacy_policy_subtitle">View our privacy policy</string>
-    <string name="support_nuvio_name">Support Nuvio</string>
-    <string name="about_supporters_contributors">Support Nuvio</string>
+    <string name="support_nuvio_name">Support MaxStream</string>
+    <string name="about_supporters_contributors">Support MaxStream</string>
     <string name="about_supporters_contributors_subtitle">Support the project and view community credits</string>
 <string name="about_licenses_attributions">Licenses &amp; Attribution</string>
 <string name="about_licenses_attributions_subtitle">Data sources, acknowledgements, and Android licenses</string>
