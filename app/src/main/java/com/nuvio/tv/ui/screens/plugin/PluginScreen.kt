@@ -116,7 +116,6 @@ fun PluginScreen(
     onBackPress: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val entitlement by com.nuvio.tv.core.billing.EntitlementRepository.entitlement.collectAsState()
 
     BackHandler { onBackPress() }
 
@@ -139,6 +138,7 @@ fun PluginScreenContent(
     showHeader: Boolean = true
 ) {
     var repoUrl by remember { mutableStateOf("") }
+    val entitlement by com.nuvio.tv.core.billing.EntitlementRepository.entitlement.collectAsState()
     val listState = rememberLazyListState()
     val manageFromPhoneFocusRequester = remember { FocusRequester() }
     val deleteDialogFocusRequester = remember { FocusRequester() }
