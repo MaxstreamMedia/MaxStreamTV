@@ -96,7 +96,8 @@ fun AuthQrSignInScreen(
     val fullAccount = uiState.authState as? AuthState.FullAccount
     val isSignedIn = fullAccount != null
     val isOnboardingMode = onContinue != null
-    val useEmailLogin = viewModel.usesEmailPasswordLogin
+    var manualEmailMode by rememberSaveable { mutableStateOf(false) }
+    val useEmailLogin = viewModel.usesEmailPasswordLogin || manualEmailMode
     val useQrLogin = !useEmailLogin
     val isApproved = remember(uiState.qrLoginStatus) {
         uiState.qrLoginStatus?.contains("approved", ignoreCase = true) == true
@@ -135,7 +136,7 @@ fun AuthQrSignInScreen(
         }
     }
 
-    LaunchedEffect(uiState.authState, isSignedIn, uiState.qrLoginCode, uiState.isLoading, uiState.error, exitRequested) {
+    LaunchedEffect(uiState.authState, isSignedIn, useQrLogin, uiState.qrLoginCode, uiState.isLoading, uiState.error, exitRequested) {
         if (
             useQrLogin &&
             !exitRequested &&
@@ -208,6 +209,13 @@ fun AuthQrSignInScreen(
                 isSignedIn = isSignedIn,
                 isOnboardingMode = isOnboardingMode,
                 useEmailLogin = useEmailLogin,
+                canToggleAuthMode = !isSignedIn && !viewModel.usesEmailPasswordLogin,
+                onToggleAuthMode = {
+                    manualEmailMode = !manualEmailMode
+                    if (manualEmailMode) {
+                        viewModel.clearQrLoginSession()
+                    }
+                },
                 onSignIn = viewModel::signIn,
                 onRefreshOrSignOut = {
                     if (isSignedIn) {
@@ -321,6 +329,8 @@ private fun AuthQrLoginPane(
     isSignedIn: Boolean,
     isOnboardingMode: Boolean,
     useEmailLogin: Boolean,
+    canToggleAuthMode: Boolean = false,
+    onToggleAuthMode: () -> Unit = {},
     onSignIn: (String, String) -> Unit,
     onRefreshOrSignOut: () -> Unit,
     onBackOrContinue: () -> Unit,
@@ -402,6 +412,26 @@ private fun AuthQrLoginPane(
                             else -> stringResource(R.string.auth_qr_refresh)
                         }
                     )
+                }
+            }
+            if (canToggleAuthMode) {
+                Button(
+                    onClick = onToggleAuthMode,
+                    enabled = !uiState.isLoading,
+                    colors = ButtonDefaults.colors(
+                        containerColor = AuthSecondaryButtonBackground,
+                        focusedContainerColor = Color.White,
+                        contentColor = AuthTextPrimary,
+                        focusedContentColor = Color.Black
+                    ),
+                    border = ButtonDefaults.border(
+                        border = androidx.tv.material3.Border(
+                            border = androidx.compose.foundation.BorderStroke(1.dp, AuthSecondaryButtonBorder),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                    )
+                ) {
+                    Text(if (useEmailLogin) "QR Code" else "Email Login")
                 }
             }
             Button(
@@ -692,7 +722,7 @@ private fun AuthTermsAcknowledgement() {
             text = stringResource(R.string.auth_qr_terms_link),
             modifier = Modifier
                 .clickable {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://nuvio.tv/terms")))
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MaxstreamMedia/MaxStreamTV")))
                 }
                 .semantics { role = Role.Button },
             style = MaterialTheme.typography.bodyMedium.copy(
