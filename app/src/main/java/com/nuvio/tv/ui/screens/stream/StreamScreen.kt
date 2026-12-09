@@ -153,6 +153,9 @@ fun StreamScreen(
     val playerPreference by viewModel.playerPreference.collectAsStateWithLifecycle(
         initialValue = null
     )
+    val playerSettings by viewModel.playerSettingsFlow.collectAsStateWithLifecycle(
+        initialValue = com.nuvio.tv.data.local.PlayerSettings()
+    )
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     var focusedStreamIndex by rememberSaveable { mutableStateOf(0) }
@@ -502,6 +505,8 @@ fun StreamScreen(
                     availableAddons = uiState.availableAddons,
                     sourceChips = uiState.sourceChips,
                     selectedAddonFilter = uiState.selectedAddonFilter,
+                    preferredAudioLanguage = playerSettings.preferredAudioLanguage,
+                    secondaryPreferredAudioLanguage = playerSettings.secondaryPreferredAudioLanguage,
                     showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
                     showAddonLogo = streamBadgeSettings.showAddonLogo,
                     badgePlacement = streamBadgeSettings.badgePlacement,
@@ -812,6 +817,8 @@ private fun RightStreamSection(
     availableAddons: List<String>,
     sourceChips: List<SourceChipItem>,
     selectedAddonFilter: String?,
+    preferredAudioLanguage: String? = null,
+    secondaryPreferredAudioLanguage: String? = null,
     showFileSizeBadges: Boolean,
     showAddonLogo: Boolean,
     badgePlacement: StreamBadgePlacement,
@@ -833,6 +840,21 @@ private fun RightStreamSection(
     val isRtl = isRtlLayout()
     var enter by remember { mutableStateOf(false) }
     var firstStreamFocusRequestId by remember { mutableStateOf(0) }
+    var selectedLanguageFilter by remember { mutableStateOf<TvStreamLanguageOption?>(null) }
+    val languageCounts = remember(streams) { collectTvLanguageCounts(streams) }
+    val displayedStreams = remember(
+        streams,
+        selectedLanguageFilter,
+        preferredAudioLanguage,
+        secondaryPreferredAudioLanguage
+    ) {
+        applyTvLanguageSortAndFilter(
+            streams = streams,
+            selectedLanguage = selectedLanguageFilter,
+            preferredAudioCode = preferredAudioLanguage,
+            secondaryAudioCode = secondaryPreferredAudioLanguage
+        )
+    }
     var listHasFocus by remember { mutableStateOf(false) }
     var focusedStreamKeyInList by remember { mutableStateOf<String?>(null) }
     var userMovedFromFirstResult by remember { mutableStateOf(shouldRestoreFocusedStream) }
@@ -1000,6 +1022,13 @@ private fun RightStreamSection(
                     }
                 }
 
+                // Language filter chips
+                LanguageFilterChipsRow(
+                    languageCounts = languageCounts,
+                    selectedLanguage = selectedLanguageFilter,
+                    onLanguageSelected = { selectedLanguageFilter = it }
+                )
+
                 // Streams / loading / error / empty
                 Box(
                     modifier = Modifier
@@ -1017,12 +1046,12 @@ private fun RightStreamSection(
                                 onRetry = onRetry
                             )
                         }
-                        sharedStream == null && streams.isEmpty() -> {
+                        sharedStream == null && displayedStreams.isEmpty() -> {
                             EmptyState()
                         }
                         else -> {
                             StreamsList(
-                                streams = streams,
+                                streams = displayedStreams,
                                 sharedStream = sharedStream,
                                 partySource = partySource,
                                 onSharedStreamSelected = onSharedStreamSelected,

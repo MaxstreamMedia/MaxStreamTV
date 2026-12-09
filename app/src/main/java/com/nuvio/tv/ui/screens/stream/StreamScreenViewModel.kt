@@ -214,6 +214,8 @@ class StreamScreenViewModel @Inject constructor(
 
     val streamBadgeSettings = streamBadgeSettingsDataStore.settings
 
+    val playerSettingsFlow = playerSettingsDataStore.playerSettings
+
     val playerPreference = playerSettingsDataStore.playerSettings
         .map { it.playerPreference }
         .distinctUntilChanged()
