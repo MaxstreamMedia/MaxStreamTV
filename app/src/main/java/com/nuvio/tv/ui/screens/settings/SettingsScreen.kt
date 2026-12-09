@@ -208,9 +208,8 @@ fun SettingsScreen(
 
     val isEssentialMode = loadedExperienceMode == ExperienceMode.ESSENTIAL
 
-    val visibleCategories = remember(isPrimaryProfileActive, isEssentialMode, isWatchPartyAvailable) {
-    val entitlement by com.nuvio.tv.core.billing.EntitlementRepository.entitlement.collectAsState()
-    val visibleSections = remember(
+    val entitlement by com.nuvio.tv.core.billing.EntitlementRepository.entitlement.collectAsStateWithLifecycle()
+    val visibleCategories = remember(
         isPrimaryProfileActive,
         isEssentialMode,
         isWatchPartyAvailable,
