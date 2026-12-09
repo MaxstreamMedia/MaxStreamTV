@@ -49,7 +49,6 @@ internal fun detectTvStreamLanguages(stream: Stream): Set<TvStreamLanguageOption
         stream.title?.let { append(it).append(' ') }
         stream.description?.let { append(it).append(' ') }
         stream.behaviorHints?.filename?.let { append(it).append(' ') }
-        stream.badges.forEach { append(it.label).append(' ') }
     }
     if (haystack.isBlank()) return emptySet()
 
