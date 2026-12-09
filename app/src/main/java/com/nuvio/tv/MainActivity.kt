@@ -1133,6 +1133,7 @@ open class MainActivity : ComponentActivity() {
                         buildSet {
                             add(Screen.Home.route)
                             add(Screen.Search.route)
+                            add(Screen.Omni.route)
                             add(Screen.Library.route)
                             if (!hideCalendar) {
                                 add(Screen.Calendar.route)
@@ -1182,6 +1183,13 @@ open class MainActivity : ComponentActivity() {
                                     route = Screen.Search.route,
                                     label = strNavSearch,
                                     iconRes = R.raw.sidebar_search
+                                )
+                            )
+                            add(
+                                DrawerItem(
+                                    route = Screen.Omni.route,
+                                    label = "Omni",
+                                    icon = Icons.Default.Explore
                                 )
                             )
                             add(
