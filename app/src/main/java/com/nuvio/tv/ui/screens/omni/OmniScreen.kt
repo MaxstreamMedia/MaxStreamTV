@@ -31,12 +31,16 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -75,7 +81,32 @@ fun OmniScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var queryInput by remember(uiState.activeQuery) { mutableStateOf(uiState.activeQuery) }
+    var isSearchOpen by remember { mutableStateOf(false) }
+    var showServerDialog by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
 
+    val selectedIndex = remember(uiState.providers, uiState.selectedProvider) {
+        val idx = uiState.providers.indexOfFirst { it.scraperId == uiState.selectedProvider?.scraperId }
+        if (idx >= 0) idx else 0
+    }
+    val selectedServerLabel = remember(uiState.providers, selectedIndex) {
+        if (uiState.providers.isEmpty()) "Server 1" else "Server ${selectedIndex + 1}"
+    }
+
+    LaunchedEffect(isSearchOpen) {
+        if (isSearchOpen) {
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
+
+    BackHandler(enabled = showServerDialog) {
+        showServerDialog = false
+    }
+    BackHandler(enabled = (isSearchOpen || uiState.activeQuery.isNotBlank()) && uiState.activeItem == null && !showServerDialog) {
+        queryInput = ""
+        isSearchOpen = false
+        viewModel.search("")
+    }
     BackHandler(enabled = uiState.activeItem != null) {
         viewModel.dismissDetail()
     }
@@ -85,222 +116,295 @@ fun OmniScreen(
             .fillMaxSize()
             .background(NuvioTheme.colors.Background),
     ) {
-        Column(
+        // Main Full-Bleed Content (matching TV Home)
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Header + Pill Search + Refresh
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = "Omni",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = NuvioTheme.colors.TextPrimary,
-                    )
-                    Text(
-                        text = "Cloudstream Direct Home & Search",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NuvioTheme.colors.TextSecondary,
+            when {
+                !uiState.isSupported -> {
+                    TvOmniEmptyState(
+                        title = "Omni requires Full Android TV Build",
+                        subtitle = "Extensions run on Full builds.",
                     )
                 }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .width(340.dp)
-                            .background(NuvioTheme.colors.BackgroundElevated, CircleShape),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = null,
-                                tint = NuvioTheme.colors.TextSecondary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            BasicTextField(
-                                value = queryInput,
-                                onValueChange = { queryInput = it },
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = NuvioTheme.colors.TextPrimary),
-                                cursorBrush = SolidColor(NuvioTheme.colors.Secondary),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { viewModel.search(queryInput) }),
-                                modifier = Modifier.weight(1f),
-                                decorationBox = { inner ->
-                                    if (queryInput.isEmpty()) {
-                                        Text(
-                                            text = uiState.selectedProvider?.let { "Search ${it.name}..." } ?: "Search Cloudstream...",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = NuvioTheme.colors.TextSecondary,
-                                        )
-                                    }
-                                    inner()
-                                },
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = { viewModel.search(queryInput) },
-                        colors = ButtonDefaults.colors(
-                            containerColor = NuvioTheme.colors.BackgroundElevated,
-                            focusedContainerColor = Color.White,
-                            contentColor = NuvioTheme.colors.TextPrimary,
-                            focusedContentColor = Color.Black,
-                        ),
-                    ) {
-                        Text("Search")
-                    }
-
-                    Button(
-                        onClick = { viewModel.refreshProviders() },
-                        colors = ButtonDefaults.colors(
-                            containerColor = NuvioTheme.colors.BackgroundElevated,
-                            focusedContainerColor = Color.White,
-                            contentColor = NuvioTheme.colors.TextPrimary,
-                            focusedContentColor = Color.Black,
-                        ),
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", modifier = Modifier.size(18.dp))
+                uiState.providers.isEmpty() -> {
+                    TvOmniEmptyState(
+                        title = "No Servers Active",
+                        subtitle = "Enable or assign sources from your dashboard.",
+                    )
+                }
+                uiState.isLoading -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
                     }
                 }
-            }
-
-            // Provider Filter Chips
-            if (uiState.providers.isNotEmpty()) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(horizontal = 2.dp),
-                ) {
-                    items(uiState.providers, key = { it.scraperId }) { provider ->
-                        val selected = provider.scraperId == uiState.selectedProvider?.scraperId
-                        FilterChip(
-                            selected = selected,
-                            onClick = { viewModel.selectProvider(provider) },
-                            colors = FilterChipDefaults.colors(
-                                containerColor = NuvioTheme.colors.BackgroundElevated,
-                                focusedContainerColor = Color.White,
-                                selectedContainerColor = NuvioTheme.colors.Secondary,
-                                focusedSelectedContainerColor = Color.White,
-                                contentColor = NuvioTheme.colors.TextPrimary,
-                                focusedContentColor = Color.Black,
-                                selectedContentColor = NuvioTheme.colors.OnSecondary,
-                                focusedSelectedContentColor = Color.Black,
-                            ),
-                        ) {
-                            Text(provider.name, style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
+                uiState.errorMessage != null -> {
+                    TvOmniEmptyState(
+                        title = "Unable to load $selectedServerLabel",
+                        subtitle = "Source temporarily unavailable. Try switching servers.",
+                    )
                 }
-            }
-
-            // Body
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                when {
-                    !uiState.isSupported -> {
+                uiState.activeQuery.isNotBlank() -> {
+                    if (uiState.searchResults.isEmpty()) {
                         TvOmniEmptyState(
-                            title = "Omni requires Full Android TV Build",
-                            subtitle = "Cloudstream .cs3 extensions run on Full builds.",
+                            title = "No results for \"${uiState.activeQuery}\"",
+                            subtitle = "Try another server or a different search query.",
                         )
-                    }
-                    uiState.providers.isEmpty() -> {
-                        TvOmniEmptyState(
-                            title = "No Cloudstream Extensions Active",
-                            subtitle = "Push a Cloudstream repo from MaxStreamDashboard or enable plugins in Settings.",
-                        )
-                    }
-                    uiState.isLoading -> {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                    }
-                    uiState.errorMessage != null -> {
-                        TvOmniEmptyState(
-                            title = "Unable to load ${uiState.selectedProvider?.name ?: "provider"}",
-                            subtitle = uiState.errorMessage.orEmpty(),
-                        )
-                    }
-                    uiState.activeQuery.isNotBlank() -> {
-                        if (uiState.searchResults.isEmpty()) {
-                            TvOmniEmptyState(
-                                title = "No results for \"${uiState.activeQuery}\"",
-                                subtitle = "Try another Cloudstream provider chip above or a different query.",
-                            )
-                        } else {
-                            LazyVerticalGrid(
-                                columns = GridCells.Adaptive(minSize = 136.dp),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                items(uiState.searchResults, key = { it.url }) { item ->
-                                    TvOmniPosterCard(item = item, onClick = { viewModel.openItem(item) })
-                                }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 136.dp),
+                            contentPadding = PaddingValues(top = 60.dp, bottom = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            items(uiState.searchResults, key = { it.url }) { item ->
+                                TvOmniPosterCard(item = item, onClick = { viewModel.openItem(item) })
                             }
                         }
                     }
-                    uiState.homeRows.isEmpty() -> {
-                        TvOmniEmptyState(
-                            title = "No home catalog rows",
-                            subtitle = "Try searching above or selecting another Cloudstream extension.",
-                        )
-                    }
-                    else -> {
-                        val heroItem = uiState.homeRows.firstOrNull()?.items?.firstOrNull()
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                            if (heroItem != null) {
-                                item(key = "tv_omni_hero") {
-                                    TvOmniHeroBanner(
-                                        item = heroItem,
-                                        providerName = uiState.selectedProvider?.name.orEmpty(),
-                                        onClick = { viewModel.openItem(heroItem) },
+                }
+                uiState.homeRows.isEmpty() -> {
+                    TvOmniEmptyState(
+                        title = "No catalog rows available",
+                        subtitle = "Try searching or switching servers.",
+                    )
+                }
+                else -> {
+                    val heroItem = uiState.homeRows.firstOrNull()?.items?.firstOrNull()
+                    val providerName = uiState.selectedProvider?.name.orEmpty()
+                    LazyColumn(
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        if (heroItem != null) {
+                            item(key = "tv_omni_hero") {
+                                TvOmniHeroBanner(
+                                    item = heroItem,
+                                    providerName = "",
+                                    onClick = { viewModel.openItem(heroItem) },
+                                )
+                            }
+                        }
+                        items(uiState.homeRows, key = { it.title }) { row ->
+                            val cleanTitle = sanitizeTvOmniTitle(row.title, providerName)
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = cleanTitle,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NuvioTheme.colors.TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${row.items.size}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = NuvioTheme.colors.TextSecondary,
                                     )
                                 }
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    items(row.items, key = { it.url }) { item ->
+                                        TvOmniPosterCard(
+                                            item = item,
+                                            modifier = Modifier.width(136.dp),
+                                            onClick = { viewModel.openItem(item) },
+                                        )
+                                    }
+                                }
                             }
-                            items(uiState.homeRows, key = { it.title }) { row ->
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = row.title,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = NuvioTheme.colors.TextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = "${row.items.size}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = NuvioTheme.colors.TextSecondary,
-                                        )
-                                    }
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                        items(row.items, key = { it.url }) { item ->
-                                            TvOmniPosterCard(
-                                                item = item,
-                                                modifier = Modifier.width(136.dp),
-                                                onClick = { viewModel.openItem(item) },
-                                            )
-                                        }
-                                    }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Top-Right Floating Controls (Search + Server Pill)
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isSearchOpen || uiState.activeQuery.isNotBlank()) {
+                Surface(
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .width(340.dp)
+                        .background(Color.Black.copy(alpha = 0.72f), CircleShape),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.75f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        BasicTextField(
+                            value = queryInput,
+                            onValueChange = { queryInput = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
+                            cursorBrush = SolidColor(NuvioTheme.colors.Secondary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { viewModel.search(queryInput) }),
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(searchFocusRequester),
+                            decorationBox = { inner ->
+                                if (queryInput.isEmpty()) {
+                                    Text(
+                                        text = "Search $selectedServerLabel...",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White.copy(alpha = 0.6f),
+                                    )
+                                }
+                                inner()
+                            },
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = { viewModel.search(queryInput) },
+                    colors = ButtonDefaults.colors(
+                        containerColor = Color.Black.copy(alpha = 0.64f),
+                        focusedContainerColor = Color.White,
+                        contentColor = Color.White,
+                        focusedContentColor = Color.Black,
+                    ),
+                ) {
+                    Text("Search")
+                }
+
+                Button(
+                    onClick = {
+                        queryInput = ""
+                        isSearchOpen = false
+                        viewModel.search("")
+                    },
+                    colors = ButtonDefaults.colors(
+                        containerColor = Color.Black.copy(alpha = 0.64f),
+                        focusedContainerColor = Color.White,
+                        contentColor = Color.White,
+                        focusedContentColor = Color.Black,
+                    ),
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Close Search", modifier = Modifier.size(18.dp))
+                }
+            } else {
+                Button(
+                    onClick = { isSearchOpen = true },
+                    colors = ButtonDefaults.colors(
+                        containerColor = Color.Black.copy(alpha = 0.54f),
+                        focusedContainerColor = Color.White,
+                        contentColor = Color.White,
+                        focusedContentColor = Color.Black,
+                    ),
+                ) {
+                    Icon(Icons.Default.Search, contentDescription = "Search", modifier = Modifier.size(18.dp))
+                }
+            }
+
+            if (uiState.providers.isNotEmpty()) {
+                Button(
+                    onClick = { showServerDialog = true },
+                    colors = ButtonDefaults.colors(
+                        containerColor = Color.Black.copy(alpha = 0.54f),
+                        focusedContainerColor = Color.White,
+                        contentColor = Color.White,
+                        focusedContentColor = Color.Black,
+                    ),
+                ) {
+                    Text(selectedServerLabel, fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Switch Server", modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+
+        // Server Switcher Dialog / Overlay (D-pad focusable, neutral aliases)
+        if (showServerDialog) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.78f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .width(380.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(NuvioTheme.colors.BackgroundElevated)
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Select Server",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = NuvioTheme.colors.TextPrimary,
+                        )
+                        Button(
+                            onClick = {
+                                viewModel.refreshProviders()
+                                showServerDialog = false
+                            },
+                            colors = ButtonDefaults.colors(
+                                containerColor = Color.White.copy(alpha = 0.1f),
+                                focusedContainerColor = Color.White,
+                                contentColor = NuvioTheme.colors.TextPrimary,
+                                focusedContentColor = Color.Black,
+                            ),
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", modifier = Modifier.size(18.dp))
+                        }
+                    }
+
+                    uiState.providers.forEachIndexed { idx, provider ->
+                        val isSelected = provider.scraperId == uiState.selectedProvider?.scraperId
+                        val label = "Server ${idx + 1}"
+                        Button(
+                            onClick = {
+                                viewModel.selectProvider(provider)
+                                showServerDialog = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.colors(
+                                containerColor = if (isSelected) {
+                                    NuvioTheme.colors.Secondary.copy(alpha = 0.25f)
+                                } else {
+                                    Color.White.copy(alpha = 0.08f)
+                                },
+                                focusedContainerColor = Color.White,
+                                contentColor = NuvioTheme.colors.TextPrimary,
+                                focusedContentColor = Color.Black,
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
+                                if (isSelected) {
+                                    Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -489,7 +593,7 @@ fun OmniScreen(
                                                         )
                                                         Text(
                                                             text = listOfNotNull(
-                                                                link.source.takeIf { it.isNotBlank() },
+                                                                selectedServerLabel,
                                                                 link.quality.takeIf { it.isNotBlank() },
                                                             ).joinToString(" • "),
                                                             style = MaterialTheme.typography.bodySmall,
@@ -508,6 +612,22 @@ fun OmniScreen(
             }
         }
     }
+}
+
+private fun sanitizeTvOmniTitle(rawTitle: String, providerName: String): String {
+    if (providerName.isBlank()) return rawTitle
+    val prefixes = listOf(
+        "$providerName - ",
+        "$providerName — ",
+        "$providerName: ",
+        "$providerName | ",
+    )
+    for (p in prefixes) {
+        if (rawTitle.startsWith(p, ignoreCase = true)) {
+            return rawTitle.drop(p.length).trim().ifBlank { rawTitle }
+        }
+    }
+    return rawTitle
 }
 
 @Composable

@@ -97,7 +97,10 @@
 -keep class io.ktor.** { *; }
 -dontwarn io.ktor.**
 -keep class com.nuvio.tv.data.remote.supabase.** { *; }
-# Keep @Serializable classes and their generated serializers
+# Keep @Serializable classes, generated serializers, and runtime serialization classes (for DexClassLoader extensions).
+-keep class kotlinx.serialization.** { *; }
+-keep interface kotlinx.serialization.** { *; }
+-keepclassmembers class kotlinx.serialization.** { *; }
 -keepclassmembers class * {
     kotlinx.serialization.KSerializer serializer(...);
 }
