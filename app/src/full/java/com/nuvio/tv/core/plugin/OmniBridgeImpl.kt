@@ -40,20 +40,12 @@ class OmniBridgeImpl @Inject constructor(
 
     private suspend fun resolveApi(scraperId: String): MainAPI? {
         externalExtensionLoader.ensureExtractorsLoaded(listOf(scraperId))
-        val existing = externalExtensionLoader.getApi(scraperId)
-        if (existing != null) return existing
-        val scraper = pluginDataStore.scrapers.first().firstOrNull { it.id == scraperId }
-        val url = scraper?.url?.takeIf { it.endsWith(".cs3", ignoreCase = true) || it.contains("cloudstream", ignoreCase = true) }
-        if (!url.isNullOrBlank()) {
-            externalExtensionLoader.downloadExtension(scraperId, url)
-            externalExtensionLoader.ensureExtractorsLoaded(listOf(scraperId))
-        }
         return externalExtensionLoader.getApi(scraperId)
     }
 
     override suspend fun listProviders(): List<OmniProviderInfo> = withContext(Dispatchers.IO) {
         pluginDataStore.scrapers.first()
-            .filter { it.enabled && (it.filename.endsWith(".cs3", ignoreCase = true) || it.url.endsWith(".cs3", ignoreCase = true)) }
+            .filter { it.enabled && it.filename.endsWith(".cs3", ignoreCase = true) }
             .map { scraper ->
                 OmniProviderInfo(
                     scraperId = scraper.id,
