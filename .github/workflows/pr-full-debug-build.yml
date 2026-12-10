@@ -83,12 +83,66 @@ jobs:
           GRADLE_OPTS: "-Xmx6144m -Dorg.gradle.jvmargs=-Xmx6144m"
         run: ./gradlew :app:assembleFullRelease --no-daemon --stacktrace
 
-      - name: Upload fullDebug + fullRelease APKs
+      - name: Upload fullDebug universal APK
         uses: actions/upload-artifact@v7
         with:
-          name: maxstream-tv-apks
-          path: |
-            app/build/outputs/apk/full/debug/*.apk
-            app/build/outputs/apk/full/release/*.apk
-          if-no-files-found: error
+          name: maxstream-tv-full-debug-universal
+          path: app/build/outputs/apk/full/debug/*universal*.apk
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload fullDebug arm64-v8a APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: maxstream-tv-full-debug-arm64-v8a
+          path: app/build/outputs/apk/full/debug/*arm64-v8a*.apk
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload fullDebug armeabi-v7a APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: maxstream-tv-full-debug-armeabi-v7a
+          path: app/build/outputs/apk/full/debug/*armeabi-v7a*.apk
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload fullDebug x86_64 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: maxstream-tv-full-debug-x86_64
+          path: app/build/outputs/apk/full/debug/*x86_64*.apk
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload fullRelease universal APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: maxstream-tv-full-release-universal
+          path: app/build/outputs/apk/full/release/*universal*.apk
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload fullRelease arm64-v8a APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: maxstream-tv-full-release-arm64-v8a
+          path: app/build/outputs/apk/full/release/*arm64-v8a*.apk
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload fullRelease armeabi-v7a APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: maxstream-tv-full-release-armeabi-v7a
+          path: app/build/outputs/apk/full/release/*armeabi-v7a*.apk
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload fullRelease x86_64 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: maxstream-tv-full-release-x86_64
+          path: app/build/outputs/apk/full/release/*x86_64*.apk
+          if-no-files-found: ignore
           retention-days: 7

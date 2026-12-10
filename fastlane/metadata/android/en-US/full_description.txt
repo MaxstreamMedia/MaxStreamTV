@@ -1,0 +1,6 @@
+MaxStream TV is a full-featured Android TV streaming client featuring:
+- Stremio-compatible addon support
+- Cloudstream (.cs3) & JS extension support with Omni direct browsing
+- D-pad optimized UI with Hero banners and Sources panel
+- Preferred audio language sorting & stream language filters
+- Synced profiles across TV, Mobile, and Desktop

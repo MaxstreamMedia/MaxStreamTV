@@ -1,0 +1,29 @@
+Categories:
+  - Multimedia
+License: GPL-3.0-only
+AuthorName: MaxStream Media
+SourceCode: https://github.com/MaxstreamMedia/MaxStreamTV
+IssueTracker: https://github.com/MaxstreamMedia/MaxStreamTV/issues
+
+AutoName: MaxStream TV
+Summary: Android TV streaming with Stremio addons, Cloudstream extensions, and cloud sync
+Description: |-
+  MaxStream TV is an Android TV media client supporting Stremio addons,
+  Cloudstream (.cs3) extensions, Omni direct browsing, and synced profiles.
+
+RepoType: git
+Repo: https://github.com/MaxstreamMedia/MaxStreamTV.git
+
+Builds:
+  - versionName: '1.2.0-beta.5'
+    versionCode: 1084
+    commit: v1.0.0
+    subdir: app
+    gradle:
+      - fullRelease
+    output: build/outputs/apk/full/release/app-full-universal-release.apk
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: '1.2.0-beta.5'
+CurrentVersionCode: 1084

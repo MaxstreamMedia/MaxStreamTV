@@ -117,6 +117,7 @@ class PluginSyncService @Inject constructor(
 
             Result.success(
                 remotePlugins
+                .filter { it.enabled }
                 .sortedBy { it.sortOrder }
                 .map { RemotePluginInfo(url = it.url, repoType = it.repoType) }
             )
