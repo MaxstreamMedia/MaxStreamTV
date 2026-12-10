@@ -1,32 +1,40 @@
-<div align="center">
+<p align="center">
+  <img src="assets/brand/maxstream-icon.png" alt="MaxStream TV" width="96" />
+  <br />
+  <img src="assets/brand/app_logo_wordmark.png" alt="MaxStream TV" width="280" />
+</p>
 
-  <img src="assets/brand/app_logo_wordmark.png" alt="Nuvio" width="300" />
+<p align="center">
+  MaxStream TV brings your addons, Cloudstream extensions, and cloud-synced profiles to Android TV with a D-pad-first interface.
+</p>
 
-  <p>
-    A free, open-source media app for your phone, your desktop, and the TV you already own.
-    <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
-  </p>
+<p align="center">
+  <a href="https://github.com/MaxstreamMedia/MaxStreamTV/releases/latest">GitHub Releases</a> ·
+  <a href="https://maxstreammedia.github.io/MaxStreamTV/fdroid/repo">F-Droid Repo</a>
+</p>
 
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioTV/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
+## Get MaxStream TV
 
-</div>
+- [Android TV APK](https://github.com/MaxstreamMedia/MaxStreamTV/releases/latest)
+- [F-Droid Repository](https://maxstreammedia.github.io/MaxStreamTV/fdroid/repo)
 
-## Get Nuvio TV
+## Features
 
-- [Android TV on Google Play](https://play.google.com/store/apps/details?id=com.nuvio.app)
-- [Android TV APK](https://github.com/NuvioMedia/NuvioTV/releases/latest)
+- **Android TV D-Pad Experience:** Hero banners, horizontal catalog shelves, and a split Sources panel built with Jetpack Compose for TV.
+- **Stremio & Cloudstream Support:** Run Stremio addons and Cloudstream `.cs3` extensions, including Omni direct browsing.
+- **Preferred Language Filtering:** Automatically sort streams by your preferred audio languages and filter by language chip.
+- **Flexible Sign-In:** Sign in using TV QR linking or Email & Password directly on TV.
 
-## Build from source
+## Build from Source
 
 ```bash
-git clone https://github.com/NuvioMedia/NuvioTV.git
-cd NuvioTV
-./gradlew :app:assembleFullDebug
+git clone https://github.com/MaxstreamMedia/MaxStreamTV.git
+cd MaxStreamTV
+./gradlew :app:assembleFullRelease
 ```
 
-Nuvio TV is built with Kotlin, Jetpack Compose, TV Material 3, and Media3. Development requires Android Studio, a JDK, and the Android SDK.
+MaxStream TV is built with Kotlin, Jetpack Compose, TV Material 3, and Media3.
 
 ## License
 
-[GNU General Public License v3.0](./LICENSE)
+Licensed under the [GNU General Public License v3.0](LICENSE).
