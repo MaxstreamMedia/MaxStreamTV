@@ -349,6 +349,9 @@ open class MainActivity : ComponentActivity() {
     @Inject
     lateinit var rewatchConsentRepository: SimklRewatchConsentRepository
 
+    @Inject
+    lateinit var omniBridge: com.nuvio.tv.ui.screens.omni.OmniBridge
+
     private val pendingDeepLinkUrl = MutableStateFlow<String?>(null)
     private val pendingLaunchIntent = MutableStateFlow<Intent?>(null)
 
@@ -1129,11 +1132,18 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val rootRoutes = remember(discoverLocation, hideCalendar) {
+                    var omniAvailable by remember { mutableStateOf(false) }
+                    LaunchedEffect(currentRoute) {
+                        omniAvailable = omniBridge.isSupported && omniBridge.listProviders().isNotEmpty()
+                    }
+
+                    val rootRoutes = remember(discoverLocation, hideCalendar, omniAvailable) {
                         buildSet {
                             add(Screen.Home.route)
                             add(Screen.Search.route)
-                            add(Screen.Omni.route)
+                            if (omniAvailable) {
+                                add(Screen.Omni.route)
+                            }
                             add(Screen.Library.route)
                             if (!hideCalendar) {
                                 add(Screen.Calendar.route)
@@ -1159,7 +1169,8 @@ open class MainActivity : ComponentActivity() {
                         strNavCalendar,
                         strNavSettings,
                         discoverLocation,
-                        hideCalendar
+                        hideCalendar,
+                        omniAvailable
                     ) {
                         buildList {
                             add(
@@ -1185,13 +1196,15 @@ open class MainActivity : ComponentActivity() {
                                     iconRes = R.raw.sidebar_search
                                 )
                             )
-                            add(
-                                DrawerItem(
-                                    route = Screen.Omni.route,
-                                    label = "Omni",
-                                    icon = Icons.Default.Explore
+                            if (omniAvailable) {
+                                add(
+                                    DrawerItem(
+                                        route = Screen.Omni.route,
+                                        label = "Omni",
+                                        icon = Icons.Default.Explore
+                                    )
                                 )
-                            )
+                            }
                             add(
                                 DrawerItem(
                                     route = Screen.Library.route,

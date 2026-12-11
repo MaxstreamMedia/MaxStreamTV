@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -72,7 +74,14 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import com.nuvio.tv.domain.model.CatalogRow
+import com.nuvio.tv.domain.model.ContentType
+import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.domain.model.PosterShape
+import com.nuvio.tv.ui.components.CatalogRowSection
+import com.nuvio.tv.ui.components.HeroCarousel
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.util.StableList
 
 @Composable
 fun OmniScreen(
@@ -132,7 +141,7 @@ fun OmniScreen(
                 uiState.providers.isEmpty() -> {
                     TvOmniEmptyState(
                         title = "No Servers Active",
-                        subtitle = "Enable or assign sources from your dashboard.",
+                        subtitle = "Contact your service provider to add sync profiles.",
                     )
                 }
                 uiState.isLoading -> {
@@ -172,53 +181,56 @@ fun OmniScreen(
                     )
                 }
                 else -> {
-                    val heroItem = uiState.homeRows.firstOrNull()?.items?.firstOrNull()
+                    val itemsByUrl = remember(uiState.homeRows) {
+                        uiState.homeRows.flatMap { it.items }.associateBy { it.url }
+                    }
                     val providerName = uiState.selectedProvider?.name.orEmpty()
+                    val tvCatalogRows = remember(uiState.homeRows, uiState.selectedProvider, selectedServerLabel) {
+                        uiState.homeRows.mapIndexed { idx, row ->
+                            val cleanTitle = sanitizeTvOmniTitle(row.title, providerName)
+                            CatalogRow(
+                                addonId = uiState.selectedProvider?.scraperId ?: "omni",
+                                addonName = selectedServerLabel,
+                                addonBaseUrl = "omni://${uiState.selectedProvider?.scraperId ?: "default"}",
+                                catalogId = "${cleanTitle}_$idx",
+                                catalogName = cleanTitle,
+                                type = ContentType.MOVIE,
+                                items = row.items.map { it.toTvMetaPreview() },
+                                hasMore = false,
+                            )
+                        }
+                    }
+                    val heroItems = remember(tvCatalogRows) {
+                        StableList(tvCatalogRows.firstOrNull()?.items?.take(6).orEmpty())
+                    }
+
                     LazyColumn(
-                        contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        contentPadding = PaddingValues(top = 0.dp, bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
                     ) {
-                        if (heroItem != null) {
+                        if (heroItems.isNotEmpty()) {
                             item(key = "tv_omni_hero") {
-                                TvOmniHeroBanner(
-                                    item = heroItem,
-                                    providerName = "",
-                                    onClick = { viewModel.openItem(heroItem) },
+                                HeroCarousel(
+                                    items = heroItems,
+                                    showImdbRatings = false,
+                                    showBackdrop = true,
+                                    onItemClick = { meta ->
+                                        itemsByUrl[meta.id]?.let { viewModel.openItem(it) }
+                                    },
                                 )
                             }
                         }
-                        items(uiState.homeRows, key = { it.title }) { row ->
-                            val cleanTitle = sanitizeTvOmniTitle(row.title, providerName)
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = cleanTitle,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = NuvioTheme.colors.TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "${row.items.size}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = NuvioTheme.colors.TextSecondary,
-                                    )
-                                }
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    items(row.items, key = { it.url }) { item ->
-                                        TvOmniPosterCard(
-                                            item = item,
-                                            modifier = Modifier.width(136.dp),
-                                            onClick = { viewModel.openItem(item) },
-                                        )
-                                    }
-                                }
-                            }
+                        items(tvCatalogRows, key = { it.catalogId }) { catalogRow ->
+                            CatalogRowSection(
+                                catalogRow = catalogRow,
+                                showSeeAll = false,
+                                showAddonName = false,
+                                showCatalogTypeSuffix = false,
+                                showImdbRatings = false,
+                                onItemClick = { id, _, _ ->
+                                    itemsByUrl[id]?.let { viewModel.openItem(it) }
+                                },
+                            )
                         }
                     }
                 }
@@ -377,34 +389,41 @@ fun OmniScreen(
                         }
                     }
 
-                    uiState.providers.forEachIndexed { idx, provider ->
-                        val isSelected = provider.scraperId == uiState.selectedProvider?.scraperId
-                        val label = "Server ${idx + 1}"
-                        Button(
-                            onClick = {
-                                viewModel.selectProvider(provider)
-                                showServerDialog = false
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.colors(
-                                containerColor = if (isSelected) {
-                                    NuvioTheme.colors.Secondary.copy(alpha = 0.25f)
-                                } else {
-                                    Color.White.copy(alpha = 0.08f)
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 340.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        itemsIndexed(uiState.providers, key = { _, p -> p.scraperId }) { idx, provider ->
+                            val isSelected = provider.scraperId == uiState.selectedProvider?.scraperId
+                            val label = "Server ${idx + 1}"
+                            Button(
+                                onClick = {
+                                    viewModel.selectProvider(provider)
+                                    showServerDialog = false
                                 },
-                                focusedContainerColor = Color.White,
-                                contentColor = NuvioTheme.colors.TextPrimary,
-                                focusedContentColor = Color.Black,
-                            ),
-                        ) {
-                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                                colors = ButtonDefaults.colors(
+                                    containerColor = if (isSelected) {
+                                        NuvioTheme.colors.Secondary.copy(alpha = 0.25f)
+                                    } else {
+                                        Color.White.copy(alpha = 0.08f)
+                                    },
+                                    focusedContainerColor = Color.White,
+                                    contentColor = NuvioTheme.colors.TextPrimary,
+                                    focusedContentColor = Color.Black,
+                                ),
                             ) {
-                                Text(label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
-                                if (isSelected) {
-                                    Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.size(18.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
+                                    if (isSelected) {
+                                        Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             }
                         }
@@ -612,6 +631,27 @@ fun OmniScreen(
             }
         }
     }
+}
+
+private fun OmniMediaItem.toTvMetaPreview(): MetaPreview {
+    val contentType = if (type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true)) {
+        ContentType.SERIES
+    } else {
+        ContentType.MOVIE
+    }
+    return MetaPreview(
+        id = url,
+        type = contentType,
+        name = title,
+        poster = posterUrl,
+        posterShape = PosterShape.POSTER,
+        background = posterUrl,
+        logo = null,
+        description = null,
+        releaseInfo = year?.toString(),
+        imdbRating = null,
+        genres = emptyList(),
+    )
 }
 
 private fun sanitizeTvOmniTitle(rawTitle: String, providerName: String): String {
