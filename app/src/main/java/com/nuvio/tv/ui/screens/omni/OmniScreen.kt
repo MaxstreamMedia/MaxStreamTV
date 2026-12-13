@@ -646,7 +646,7 @@ fun OmniScreen(
                                                 stream = stream,
                                                 showFileSizeBadges = false,
                                                 showAddonLogo = false,
-                                                badgePlacement = StreamBadgePlacement.BELOW_SUBTITLE,
+                                                badgePlacement = StreamBadgePlacement.BOTTOM,
                                                 onClick = {
                                                     val playTitle = detail?.title ?: currentItem.title
                                                     val playPoster = detail?.posterUrl ?: currentItem.posterUrl
