@@ -79,7 +79,7 @@ import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.model.Stream
-import com.nuvio.tv.domain.model.StreamBadgePlacement
+import com.nuvio.tv.core.streams.StreamBadgePlacement
 import com.nuvio.tv.ui.components.CatalogRowSection
 import com.nuvio.tv.ui.components.HeroCarousel
 import com.nuvio.tv.ui.screens.stream.LanguageFilterChipsRow
