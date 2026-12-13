@@ -19,8 +19,8 @@ class UpdateRepository @Inject constructor(
             val owner = BuildConfig.GITHUB_OWNER
             val repo = BuildConfig.GITHUB_REPO
 
-            val releaseWithAsset = findEligibleRelease(owner, repo, channel)
-                ?: if (channel == UpdateChannel.STABLE) findEligibleRelease(owner, repo, UpdateChannel.BETA) else null
+            val releaseWithAsset = (findEligibleRelease(owner, repo, channel)
+                ?: if (channel == UpdateChannel.STABLE) findEligibleRelease(owner, repo, UpdateChannel.BETA) else null)
                 ?: throw NoEligibleUpdateException(channel)
             val (dto, asset) = releaseWithAsset
 
