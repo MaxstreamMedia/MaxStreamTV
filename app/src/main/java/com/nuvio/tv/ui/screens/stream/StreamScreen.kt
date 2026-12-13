@@ -1434,7 +1434,7 @@ private fun StreamProviderHeader(sourceName: String?) {
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun StreamCard(
+internal fun StreamCard(
     stream: Stream,
     showFileSizeBadges: Boolean,
     showAddonLogo: Boolean,
