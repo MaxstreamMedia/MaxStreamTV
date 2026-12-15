@@ -127,6 +127,256 @@ fun OmniScreen(
         viewModel.dismissDetail()
     }
 
+    val currentItem = uiState.activeItem
+    if (currentItem != null) {
+        var selectedLanguageFilter by remember(currentItem.url, uiState.streamLinks.size) {
+            mutableStateOf<TvStreamLanguageOption?>(null)
+        }
+        val firstStreamFocusRequester = remember { FocusRequester() }
+        val firstEpisodeFocusRequester = remember { FocusRequester() }
+        val backFocusRequester = remember { FocusRequester() }
+
+        LaunchedEffect(
+            currentItem.url,
+            uiState.loadingDetail,
+            uiState.loadingLinks,
+            uiState.streamLinks.size,
+            uiState.activeDetail?.episodes?.size,
+        ) {
+            when {
+                uiState.streamLinks.isNotEmpty() && !uiState.loadingLinks ->
+                    runCatching { firstStreamFocusRequester.requestFocus() }
+                (uiState.activeDetail?.episodes?.isNotEmpty() == true) && !uiState.loadingDetail && !uiState.loadingLinks ->
+                    runCatching { firstEpisodeFocusRequester.requestFocus() }
+                !uiState.loadingDetail && !uiState.loadingLinks ->
+                    runCatching { backFocusRequester.requestFocus() }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(NuvioTheme.colors.Background),
+        ) {
+            AsyncImage(
+                model = uiState.activeDetail?.posterUrl ?: currentItem.posterUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            0.0f to NuvioTheme.colors.Background.copy(alpha = 0.94f),
+                            0.45f to NuvioTheme.colors.Background.copy(alpha = 0.85f),
+                            1.0f to NuvioTheme.colors.Background.copy(alpha = 0.92f),
+                        ),
+                    ),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.xxxl),
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                // Left: Title + Year + Plot (matching LeftContentSection)
+                Column(
+                    modifier = Modifier.weight(0.4f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start,
+                ) {
+                    Text(
+                        text = uiState.activeDetail?.title ?: currentItem.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NuvioTheme.colors.TextPrimary,
+                    )
+                    (uiState.activeDetail?.year ?: currentItem.year)?.let { yr ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = yr.toString(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NuvioTheme.colors.TextSecondary,
+                        )
+                    }
+                    uiState.activeDetail?.plot?.takeIf { it.isNotBlank() }?.let { plot ->
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = plot,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NuvioTheme.colors.TextSecondary,
+                            maxLines = 5,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                // Right: Sources / Episodes Panel (matching RightStreamSection)
+                Column(
+                    modifier = Modifier
+                        .weight(0.6f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(NuvioTheme.radii.xl))
+                        .background(NuvioTheme.colors.BackgroundCard.copy(alpha = 0.65f))
+                        .padding(NuvioTheme.spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (uiState.streamLinks.isNotEmpty()) {
+                                "Sources (${uiState.streamLinks.size})"
+                            } else {
+                                "Episodes & Sources"
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = NuvioTheme.colors.TextPrimary,
+                        )
+                        Button(
+                            onClick = { viewModel.dismissDetail() },
+                            modifier = Modifier.focusRequester(backFocusRequester),
+                            colors = ButtonDefaults.colors(
+                                containerColor = Color.White.copy(alpha = 0.1f),
+                                focusedContainerColor = Color.White,
+                                contentColor = NuvioTheme.colors.TextPrimary,
+                                focusedContentColor = Color.Black,
+                            ),
+                        ) {
+                            Text("Back")
+                        }
+                    }
+
+                    when {
+                        uiState.loadingDetail -> {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                        uiState.detailError != null -> {
+                            Text(
+                                text = uiState.detailError.orEmpty(),
+                                color = Color(0xFFFF6E6E),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        else -> {
+                            val detail = uiState.activeDetail
+                            if (detail != null && detail.episodes.isNotEmpty() && uiState.streamLinks.isEmpty() && !uiState.loadingLinks) {
+                                LazyColumn(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    itemsIndexed(detail.episodes, key = { _, ep -> ep.dataUrl }) { idx, ep ->
+                                        Button(
+                                            onClick = { viewModel.loadEpisodeLinks(currentItem.scraperId, ep.dataUrl) },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .then(if (idx == 0) Modifier.focusRequester(firstEpisodeFocusRequester) else Modifier),
+                                            colors = ButtonDefaults.colors(
+                                                containerColor = NuvioTheme.colors.BackgroundElevated,
+                                                focusedContainerColor = Color.White,
+                                                contentColor = NuvioTheme.colors.TextPrimary,
+                                                focusedContentColor = Color.Black,
+                                            ),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(ep.name, modifier = Modifier.weight(1f))
+                                                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (uiState.loadingLinks) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text("Finding sources...", color = NuvioTheme.colors.TextPrimary)
+                                    }
+                                }
+                            } else if (uiState.streamLinks.isNotEmpty()) {
+                                val tvStreamPairs = remember(uiState.streamLinks, selectedServerLabel) {
+                                    uiState.streamLinks.map { link ->
+                                        val stream = Stream(
+                                            name = link.quality.ifBlank { selectedServerLabel },
+                                            title = link.name,
+                                            description = null,
+                                            url = link.url,
+                                            ytId = null,
+                                            infoHash = null,
+                                            fileIdx = null,
+                                            externalUrl = null,
+                                            behaviorHints = null,
+                                            addonName = selectedServerLabel,
+                                            addonLogo = null,
+                                            quality = link.quality.takeIf { it.isNotBlank() },
+                                        )
+                                        stream to link
+                                    }
+                                }
+                                val linkByUrl = remember(tvStreamPairs) {
+                                    tvStreamPairs.associate { (stream, link) -> (stream.url ?: stream.title.orEmpty()) to link }
+                                }
+                                val tvStreams = remember(tvStreamPairs) { tvStreamPairs.map { it.first } }
+                                val languageCounts = remember(tvStreams) { collectTvLanguageCounts(tvStreams) }
+                                val visibleStreams = remember(tvStreams, selectedLanguageFilter) {
+                                    applyTvLanguageSortAndFilter(
+                                        streams = tvStreams,
+                                        selectedLanguage = selectedLanguageFilter,
+                                        preferredAudioCode = null,
+                                        secondaryAudioCode = null,
+                                    )
+                                }
+
+                                LanguageFilterChipsRow(
+                                    languageCounts = languageCounts,
+                                    selectedLanguage = selectedLanguageFilter,
+                                    onLanguageSelected = { selectedLanguageFilter = it },
+                                )
+
+                                LazyColumn(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
+                                ) {
+                                    itemsIndexed(visibleStreams, key = { _, s -> "${s.url}_${s.title}" }) { idx, stream ->
+                                        val link = linkByUrl[stream.url ?: stream.title.orEmpty()] ?: return@itemsIndexed
+                                        StreamCard(
+                                            stream = stream,
+                                            showFileSizeBadges = false,
+                                            showAddonLogo = false,
+                                            badgePlacement = StreamBadgePlacement.BOTTOM,
+                                            focusRequester = if (idx == 0) firstStreamFocusRequester else null,
+                                            onClick = {
+                                                val playTitle = detail?.title ?: currentItem.title
+                                                val playPoster = detail?.posterUrl ?: currentItem.posterUrl
+                                                viewModel.dismissDetail()
+                                                onPlayLink(playTitle, link, playPoster)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -355,6 +605,10 @@ fun OmniScreen(
 
         // Server Switcher Dialog / Overlay (D-pad focusable, neutral aliases)
         if (showServerDialog) {
+            val serverFirstFocusRequester = remember { FocusRequester() }
+            LaunchedEffect(Unit) {
+                runCatching { serverFirstFocusRequester.requestFocus() }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -410,7 +664,9 @@ fun OmniScreen(
                                     viewModel.selectProvider(provider)
                                     showServerDialog = false
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(if (idx == 0) Modifier.focusRequester(serverFirstFocusRequester) else Modifier),
                                 colors = ButtonDefaults.colors(
                                     containerColor = if (isSelected) {
                                         NuvioTheme.colors.Secondary.copy(alpha = 0.25f)
@@ -430,231 +686,6 @@ fun OmniScreen(
                                     Text(label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
                                     if (isSelected) {
                                         Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.size(18.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // TV Sources & Detail Split Panel (matching StreamScreen)
-        val currentItem = uiState.activeItem
-        if (currentItem != null) {
-            var selectedLanguageFilter by remember(currentItem.url, uiState.streamLinks.size) {
-                mutableStateOf<TvStreamLanguageOption?>(null)
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(NuvioTheme.colors.Background),
-            ) {
-                AsyncImage(
-                    model = uiState.activeDetail?.posterUrl ?: currentItem.posterUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                0.0f to NuvioTheme.colors.Background.copy(alpha = 0.94f),
-                                0.45f to NuvioTheme.colors.Background.copy(alpha = 0.85f),
-                                1.0f to NuvioTheme.colors.Background.copy(alpha = 0.92f),
-                            ),
-                        ),
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.xxxl),
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
-                ) {
-                    // Left: Poster + Title + Plot (matching LeftContentSection)
-                    Column(
-                        modifier = Modifier.weight(0.4f).fillMaxHeight(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.Start,
-                    ) {
-                        Text(
-                            text = uiState.activeDetail?.title ?: currentItem.title,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = NuvioTheme.colors.TextPrimary,
-                        )
-                        (uiState.activeDetail?.year ?: currentItem.year)?.let { yr ->
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = yr.toString(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = NuvioTheme.colors.TextSecondary,
-                            )
-                        }
-                        uiState.activeDetail?.plot?.takeIf { it.isNotBlank() }?.let { plot ->
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = plot,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NuvioTheme.colors.TextSecondary,
-                                maxLines = 5,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-
-                    // Right: Sources / Episodes Panel (matching RightStreamSection)
-                    Column(
-                        modifier = Modifier
-                            .weight(0.6f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(NuvioTheme.radii.xl))
-                            .background(NuvioTheme.colors.BackgroundCard.copy(alpha = 0.65f))
-                            .padding(NuvioTheme.spacing.lg),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = if (uiState.streamLinks.isNotEmpty()) {
-                                    "Sources (${uiState.streamLinks.size})"
-                                } else {
-                                    "Episodes & Sources"
-                                },
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = NuvioTheme.colors.TextPrimary,
-                            )
-                            Button(
-                                onClick = { viewModel.dismissDetail() },
-                                colors = ButtonDefaults.colors(
-                                    containerColor = Color.White.copy(alpha = 0.1f),
-                                    focusedContainerColor = Color.White,
-                                    contentColor = NuvioTheme.colors.TextPrimary,
-                                    focusedContentColor = Color.Black,
-                                ),
-                            ) {
-                                Text("Back")
-                            }
-                        }
-
-                        when {
-                            uiState.loadingDetail -> {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator()
-                                }
-                            }
-                            uiState.detailError != null -> {
-                                Text(
-                                    text = uiState.detailError.orEmpty(),
-                                    color = Color(0xFFFF6E6E),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                            else -> {
-                                val detail = uiState.activeDetail
-                                if (detail != null && detail.episodes.isNotEmpty() && uiState.streamLinks.isEmpty() && !uiState.loadingLinks) {
-                                    LazyColumn(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        items(detail.episodes, key = { it.dataUrl }) { ep ->
-                                            Button(
-                                                onClick = { viewModel.loadEpisodeLinks(currentItem.scraperId, ep.dataUrl) },
-                                                modifier = Modifier.fillMaxWidth(),
-                                                colors = ButtonDefaults.colors(
-                                                    containerColor = NuvioTheme.colors.BackgroundElevated,
-                                                    focusedContainerColor = Color.White,
-                                                    contentColor = NuvioTheme.colors.TextPrimary,
-                                                    focusedContentColor = Color.Black,
-                                                ),
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    Text(ep.name, modifier = Modifier.weight(1f))
-                                                    Icon(Icons.Default.PlayArrow, contentDescription = null)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (uiState.loadingLinks) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Text("Finding sources...", color = NuvioTheme.colors.TextPrimary)
-                                        }
-                                    }
-                                } else if (uiState.streamLinks.isNotEmpty()) {
-                                    val tvStreamPairs = remember(uiState.streamLinks, selectedServerLabel) {
-                                        uiState.streamLinks.map { link ->
-                                            val stream = Stream(
-                                                name = link.quality.ifBlank { selectedServerLabel },
-                                                title = link.name,
-                                                description = null,
-                                                url = link.url,
-                                                ytId = null,
-                                                infoHash = null,
-                                                fileIdx = null,
-                                                externalUrl = null,
-                                                behaviorHints = null,
-                                                addonName = selectedServerLabel,
-                                                addonLogo = null,
-                                                quality = link.quality.takeIf { it.isNotBlank() },
-                                            )
-                                            stream to link
-                                        }
-                                    }
-                                    val linkByUrl = remember(tvStreamPairs) {
-                                        tvStreamPairs.associate { (stream, link) -> (stream.url ?: stream.title.orEmpty()) to link }
-                                    }
-                                    val tvStreams = remember(tvStreamPairs) { tvStreamPairs.map { it.first } }
-                                    val languageCounts = remember(tvStreams) { collectTvLanguageCounts(tvStreams) }
-                                    val visibleStreams = remember(tvStreams, selectedLanguageFilter) {
-                                        applyTvLanguageSortAndFilter(
-                                            streams = tvStreams,
-                                            selectedLanguage = selectedLanguageFilter,
-                                            preferredAudioCode = null,
-                                            secondaryAudioCode = null,
-                                        )
-                                    }
-
-                                    LanguageFilterChipsRow(
-                                        languageCounts = languageCounts,
-                                        selectedLanguage = selectedLanguageFilter,
-                                        onLanguageSelected = { selectedLanguageFilter = it },
-                                    )
-
-                                    LazyColumn(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
-                                    ) {
-                                        items(visibleStreams, key = { "${it.url}_${it.title}" }) { stream ->
-                                            val link = linkByUrl[stream.url ?: stream.title.orEmpty()] ?: return@items
-                                            StreamCard(
-                                                stream = stream,
-                                                showFileSizeBadges = false,
-                                                showAddonLogo = false,
-                                                badgePlacement = StreamBadgePlacement.BOTTOM,
-                                                onClick = {
-                                                    val playTitle = detail?.title ?: currentItem.title
-                                                    val playPoster = detail?.posterUrl ?: currentItem.posterUrl
-                                                    viewModel.dismissDetail()
-                                                    onPlayLink(playTitle, link, playPoster)
-                                                },
-                                            )
-                                        }
                                     }
                                 }
                             }

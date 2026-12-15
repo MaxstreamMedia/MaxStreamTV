@@ -3,7 +3,11 @@
 package com.nuvio.tv.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,8 +37,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -47,6 +57,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.nuvio.tv.core.billing.EntitlementRepository
+import com.nuvio.tv.core.qr.QrCodeGenerator
 import com.nuvio.tv.ui.theme.NuvioTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jan.supabase.postgrest.Postgrest
@@ -68,6 +79,7 @@ private data class TvPlanTier(
     val code: String,
     val title: String,
     val price: String,
+    val amountInr: Int,
     val tagline: String,
     val features: List<String>,
 )
@@ -77,6 +89,7 @@ private val TV_PLANS = listOf(
         code = "free",
         title = "Free",
         price = "₹0 / mo",
+        amountInr = 0,
         tagline = "1 profile · Basic access",
         features = listOf("1 local & cloud profile", "Managed catalog & playback"),
     ),
@@ -84,6 +97,7 @@ private val TV_PLANS = listOf(
         code = "base_29",
         title = "Base Managed",
         price = "₹29 / mo",
+        amountInr = 29,
         tagline = "1 cloud profile · Managed sync",
         features = listOf("1 managed cloud profile", "Curated sources synced across devices"),
     ),
@@ -91,6 +105,7 @@ private val TV_PLANS = listOf(
         code = "plus_39",
         title = "Plus (+BYOC)",
         price = "₹39 / mo",
+        amountInr = 39,
         tagline = "2 cloud profiles · Custom sources",
         features = listOf("Up to 2 synced cloud profiles", "Curated + custom BYOC source support"),
     ),
@@ -98,6 +113,7 @@ private val TV_PLANS = listOf(
         code = "family_59",
         title = "Family (4 Profiles)",
         price = "₹59 / mo",
+        amountInr = 59,
         tagline = "4 cloud profiles · Full family sync",
         features = listOf("Up to 4 synced cloud profiles with PIN lock", "Priority cloud sync across all devices"),
     ),
@@ -260,10 +276,151 @@ fun PlanSettingsContent(
                                     )
                                 }
                             }
+                            if (tier.amountInr > 0 && !isCurrent) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                TvUpiPaymentQrCard(
+                                    planCode = tier.code,
+                                    planTitle = tier.title,
+                                    amountInr = tier.amountInr,
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TvUpiPaymentQrCard(
+    planCode: String,
+    planTitle: String,
+    amountInr: Int,
+) {
+    val upiUri = remember(planCode, amountInr) {
+        "upi://pay?pa=8239983037@mbk&pn=Abhishek%20Sharma&am=$amountInr&cu=INR&tn=MaxStream%20$planCode"
+    }
+    val matrix = remember(upiUri) {
+        runCatching { QrCodeGenerator.encodeMatrix(upiUri) }.getOrNull()
+    }
+    val accentColor = NuvioTheme.colors.Primary
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(NuvioTheme.colors.BackgroundElevated)
+            .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (matrix != null && matrix.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(152.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White)
+                    .padding(10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val count = matrix.size
+                    val cell = size.width / count
+                    val dotRadius = cell * 0.42f
+                    val finderSize = 7
+                    fun isFinder(r: Int, c: Int): Boolean =
+                        (r < finderSize && c < finderSize) ||
+                            (r < finderSize && c >= count - finderSize) ||
+                            (r >= count - finderSize && c < finderSize)
+
+                    val centerStart = (count / 2) - 3
+                    val centerEnd = (count / 2) + 3
+                    fun isCenterBadge(r: Int, c: Int): Boolean =
+                        r in centerStart..centerEnd && c in centerStart..centerEnd
+
+                    val darkColor = Color(0xFF101018)
+                    for (r in 0 until count) {
+                        for (c in 0 until count) {
+                            if (!matrix[r][c] || isFinder(r, c) || isCenterBadge(r, c)) continue
+                            drawCircle(
+                                color = darkColor,
+                                radius = dotRadius,
+                                center = Offset(c * cell + cell / 2f, r * cell + cell / 2f),
+                            )
+                        }
+                    }
+
+                    val finderOrigins = listOf(
+                        0 to 0,
+                        0 to (count - finderSize),
+                        (count - finderSize) to 0,
+                    )
+                    for ((fr, fc) in finderOrigins) {
+                        val topLeft = Offset(fc * cell, fr * cell)
+                        val boxSize = finderSize * cell
+                        drawRoundRect(
+                            color = accentColor,
+                            topLeft = Offset(topLeft.x + cell * 0.5f, topLeft.y + cell * 0.5f),
+                            size = Size(boxSize - cell, boxSize - cell),
+                            cornerRadius = CornerRadius(cell * 1.4f, cell * 1.4f),
+                            style = Stroke(width = cell * 0.95f),
+                        )
+                        drawRoundRect(
+                            color = darkColor,
+                            topLeft = Offset(topLeft.x + cell * 2f, topLeft.y + cell * 2f),
+                            size = Size(cell * 3f, cell * 3f),
+                            cornerRadius = CornerRadius(cell * 0.9f, cell * 0.9f),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(accentColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "M",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = Color.White,
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = "Pay ₹$amountInr / mo for $planTitle",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = NuvioTheme.colors.TextPrimary,
+            )
+            Text(
+                text = "Scan with GPay, PhonePe, Paytm, or MobiKwik",
+                style = MaterialTheme.typography.bodySmall,
+                color = NuvioTheme.colors.TextSecondary,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "Payee: Abhishek Sharma",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = NuvioTheme.colors.TextPrimary,
+            )
+            Text(
+                text = "UPI ID: 8239983037@mbk",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = accentColor,
+            )
+            Text(
+                text = "Direct Link: https://w6em.app.link/o8xHSEtfT8b",
+                style = MaterialTheme.typography.labelSmall,
+                color = NuvioTheme.colors.TextSecondary,
+            )
         }
     }
 }
