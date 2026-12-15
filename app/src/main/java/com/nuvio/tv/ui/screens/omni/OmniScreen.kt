@@ -105,8 +105,15 @@ fun OmniScreen(
         val idx = uiState.providers.indexOfFirst { it.scraperId == uiState.selectedProvider?.scraperId }
         if (idx >= 0) idx else 0
     }
-    val selectedServerLabel = remember(uiState.providers, selectedIndex) {
-        if (uiState.providers.isEmpty()) "Server 1" else "Server ${selectedIndex + 1}"
+    val selectedServerLabel = remember(uiState.providers, uiState.providerLabels, uiState.selectedProvider, selectedIndex) {
+        val selId = uiState.selectedProvider?.scraperId
+        if (selId != null && uiState.providerLabels[selId] != null) {
+            uiState.providerLabels[selId]!!
+        } else if (uiState.providers.isEmpty()) {
+            "Server 1"
+        } else {
+            "Server ${selectedIndex + 1}"
+        }
     }
 
     LaunchedEffect(isSearchOpen) {
@@ -658,7 +665,8 @@ fun OmniScreen(
                     ) {
                         itemsIndexed(uiState.providers, key = { _, p -> p.scraperId }) { idx, provider ->
                             val isSelected = provider.scraperId == uiState.selectedProvider?.scraperId
-                            val label = "Server ${idx + 1}"
+                            val label = uiState.providerLabels[provider.scraperId] ?: "Server ${idx + 1}"
+                            val tags = uiState.providerTags[provider.scraperId]
                             Button(
                                 onClick = {
                                     viewModel.selectProvider(provider)
@@ -683,7 +691,17 @@ fun OmniScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
+                                        if (!tags.isNullOrBlank()) {
+                                            Text(
+                                                text = tags,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
                                     if (isSelected) {
                                         Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.size(18.dp))
                                     }

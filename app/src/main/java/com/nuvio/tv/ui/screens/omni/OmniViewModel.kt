@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.omni
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.jan.supabase.postgrest.Postgrest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +14,8 @@ import javax.inject.Inject
 data class OmniUiState(
     val isSupported: Boolean = false,
     val providers: List<OmniProviderInfo> = emptyList(),
+    val providerLabels: Map<String, String> = emptyMap(),
+    val providerTags: Map<String, String?> = emptyMap(),
     val selectedProvider: OmniProviderInfo? = null,
     val homeRows: List<OmniCatalogRow> = emptyList(),
     val searchResults: List<OmniMediaItem> = emptyList(),
@@ -30,6 +33,7 @@ data class OmniUiState(
 @HiltViewModel
 class OmniViewModel @Inject constructor(
     private val omniBridge: OmniBridge,
+    private val postgrest: Postgrest,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(OmniUiState(isSupported = omniBridge.isSupported))
     val uiState: StateFlow<OmniUiState> = _uiState.asStateFlow()
@@ -41,11 +45,23 @@ class OmniViewModel @Inject constructor(
     fun refreshProviders() {
         if (!omniBridge.isSupported) return
         viewModelScope.launch {
-            val loaded = omniBridge.listProviders()
+            OmniSourceOverridesRepository.refresh(postgrest)
+            val raw = omniBridge.listProviders()
+            val resolved = OmniSourceOverridesRepository.resolveProviders(raw)
+            val loaded = resolved.map { it.provider }
+            val labels = resolved.associate { it.provider.scraperId to it.displayLabel }
+            val tags = resolved.associate { it.provider.scraperId to it.tags }
             val selected = _uiState.value.selectedProvider?.let { cur ->
                 loaded.firstOrNull { it.scraperId == cur.scraperId }
             } ?: loaded.firstOrNull()
-            _uiState.update { it.copy(providers = loaded, selectedProvider = selected) }
+            _uiState.update {
+                it.copy(
+                    providers = loaded,
+                    providerLabels = labels,
+                    providerTags = tags,
+                    selectedProvider = selected,
+                )
+            }
             if (_uiState.value.activeQuery.isNotBlank()) {
                 search(_uiState.value.activeQuery)
             } else {
