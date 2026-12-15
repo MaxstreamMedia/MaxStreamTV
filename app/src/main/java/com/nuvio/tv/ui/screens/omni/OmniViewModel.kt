@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.omni
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.jan.supabase.postgrest.Postgrest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,8 @@ data class OmniUiState(
     val isSupported: Boolean = false,
     val providers: List<OmniProviderInfo> = emptyList(),
     val selectedProvider: OmniProviderInfo? = null,
+    val overrides: List<OmniSourceOverride> = emptyList(),
+    val isIconGridMode: Boolean = false,
     val homeRows: List<OmniCatalogRow> = emptyList(),
     val searchResults: List<OmniMediaItem> = emptyList(),
     val activeQuery: String = "",
@@ -30,6 +33,7 @@ data class OmniUiState(
 @HiltViewModel
 class OmniViewModel @Inject constructor(
     private val omniBridge: OmniBridge,
+    private val postgrest: Postgrest,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(OmniUiState(isSupported = omniBridge.isSupported))
     val uiState: StateFlow<OmniUiState> = _uiState.asStateFlow()
@@ -41,11 +45,23 @@ class OmniViewModel @Inject constructor(
     fun refreshProviders() {
         if (!omniBridge.isSupported) return
         viewModelScope.launch {
-            val loaded = omniBridge.listProviders()
+            val overrides = OmniSourceOverridesRepository.refresh(postgrest, force = true)
+            val isIconGrid = OmniSourceOverridesRepository.isIconGridMode(overrides)
+            val loaded = OmniSourceOverridesRepository.filterProviders(
+                providers = omniBridge.listProviders(),
+                list = overrides,
+            )
             val selected = _uiState.value.selectedProvider?.let { cur ->
                 loaded.firstOrNull { it.scraperId == cur.scraperId }
             } ?: loaded.firstOrNull()
-            _uiState.update { it.copy(providers = loaded, selectedProvider = selected) }
+            _uiState.update {
+                it.copy(
+                    providers = loaded,
+                    selectedProvider = selected,
+                    overrides = overrides,
+                    isIconGridMode = isIconGrid,
+                )
+            }
             if (_uiState.value.activeQuery.isNotBlank()) {
                 search(_uiState.value.activeQuery)
             } else {

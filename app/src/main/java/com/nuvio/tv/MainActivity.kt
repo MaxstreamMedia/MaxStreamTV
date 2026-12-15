@@ -352,6 +352,9 @@ open class MainActivity : ComponentActivity() {
     @Inject
     lateinit var omniBridge: com.nuvio.tv.ui.screens.omni.OmniBridge
 
+    @Inject
+    lateinit var postgrest: io.github.jan.supabase.postgrest.Postgrest
+
     private val pendingDeepLinkUrl = MutableStateFlow<String?>(null)
     private val pendingLaunchIntent = MutableStateFlow<Intent?>(null)
 
@@ -1134,7 +1137,12 @@ open class MainActivity : ComponentActivity() {
 
                     var omniAvailable by remember { mutableStateOf(false) }
                     LaunchedEffect(currentRoute) {
-                        omniAvailable = omniBridge.isSupported && omniBridge.listProviders().isNotEmpty()
+                        val overrides = com.nuvio.tv.ui.screens.omni.OmniSourceOverridesRepository.refresh(postgrest)
+                        val allowed = com.nuvio.tv.ui.screens.omni.OmniSourceOverridesRepository.filterProviders(
+                            providers = omniBridge.listProviders(),
+                            list = overrides,
+                        )
+                        omniAvailable = omniBridge.isSupported && allowed.isNotEmpty()
                     }
 
                     val rootRoutes = remember(discoverLocation, hideCalendar, omniAvailable) {

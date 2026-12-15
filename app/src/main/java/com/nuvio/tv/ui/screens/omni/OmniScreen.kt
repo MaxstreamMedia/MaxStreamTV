@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -105,8 +106,16 @@ fun OmniScreen(
         val idx = uiState.providers.indexOfFirst { it.scraperId == uiState.selectedProvider?.scraperId }
         if (idx >= 0) idx else 0
     }
-    val selectedServerLabel = remember(uiState.providers, selectedIndex) {
-        if (uiState.providers.isEmpty()) "Server 1" else "Server ${selectedIndex + 1}"
+    val selectedServerLabel = remember(uiState.providers, selectedIndex, uiState.overrides) {
+        val current = uiState.providers.getOrNull(selectedIndex)
+        if (current == null) {
+            "Server 1"
+        } else {
+            OmniSourceOverridesRepository.findOverride(current.scraperId, current.name, uiState.overrides)
+                ?.displayAlias
+                ?.takeIf { it.isNotBlank() }
+                ?: "Server ${selectedIndex + 1}"
+        }
     }
 
     LaunchedEffect(isSearchOpen) {
@@ -617,7 +626,7 @@ fun OmniScreen(
             ) {
                 Column(
                     modifier = Modifier
-                        .width(380.dp)
+                        .width(if (uiState.isIconGridMode) 480.dp else 380.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(NuvioTheme.colors.BackgroundElevated)
                         .padding(24.dp),
@@ -650,42 +659,121 @@ fun OmniScreen(
                         }
                     }
 
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 340.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        itemsIndexed(uiState.providers, key = { _, p -> p.scraperId }) { idx, provider ->
-                            val isSelected = provider.scraperId == uiState.selectedProvider?.scraperId
-                            val label = "Server ${idx + 1}"
-                            Button(
-                                onClick = {
-                                    viewModel.selectProvider(provider)
-                                    showServerDialog = false
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .then(if (idx == 0) Modifier.focusRequester(serverFirstFocusRequester) else Modifier),
-                                colors = ButtonDefaults.colors(
-                                    containerColor = if (isSelected) {
-                                        NuvioTheme.colors.Secondary.copy(alpha = 0.25f)
-                                    } else {
-                                        Color.White.copy(alpha = 0.08f)
+                    if (uiState.isIconGridMode) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(4),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 340.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            gridItemsIndexed(uiState.providers, key = { _, p -> p.scraperId }) { idx, provider ->
+                                val isSelected = provider.scraperId == uiState.selectedProvider?.scraperId
+                                val override = OmniSourceOverridesRepository.findOverride(provider.scraperId, provider.name, uiState.overrides)
+                                val resolvedIcon = override?.iconUrl?.takeIf { it.isNotBlank() } ?: provider.iconUrl
+                                val fallbackLabel = override?.displayAlias?.takeIf { it.isNotBlank() } ?: "S${idx + 1}"
+                                Surface(
+                                    onClick = {
+                                        viewModel.selectProvider(provider)
+                                        showServerDialog = false
                                     },
-                                    focusedContainerColor = Color.White,
-                                    contentColor = NuvioTheme.colors.TextPrimary,
-                                    focusedContentColor = Color.Black,
-                                ),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .aspectRatio(1f)
+                                        .then(if (idx == 0) Modifier.focusRequester(serverFirstFocusRequester) else Modifier),
+                                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+                                    border = ClickableSurfaceDefaults.border(
+                                        border = if (isSelected) Border(BorderStroke(2.dp, NuvioTheme.colors.Secondary)) else Border.None,
+                                        focusedBorder = Border(BorderStroke(2.dp, Color.White)),
+                                    ),
+                                    colors = ClickableSurfaceDefaults.colors(
+                                        containerColor = if (isSelected) {
+                                            NuvioTheme.colors.Secondary.copy(alpha = 0.22f)
+                                        } else {
+                                            Color.White.copy(alpha = 0.08f)
+                                        },
+                                        focusedContainerColor = Color.White.copy(alpha = 0.2f),
+                                    ),
                                 ) {
-                                    Text(label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
-                                    if (isSelected) {
-                                        Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.size(18.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(12.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (!resolvedIcon.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = resolvedIcon,
+                                                contentDescription = fallbackLabel,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(RoundedCornerShape(8.dp)),
+                                            )
+                                        } else {
+                                            Text(
+                                                text = fallbackLabel.take(3).uppercase(),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = NuvioTheme.colors.TextPrimary,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 340.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            itemsIndexed(uiState.providers, key = { _, p -> p.scraperId }) { idx, provider ->
+                                val isSelected = provider.scraperId == uiState.selectedProvider?.scraperId
+                                val override = OmniSourceOverridesRepository.findOverride(provider.scraperId, provider.name, uiState.overrides)
+                                val label = override?.displayAlias?.takeIf { it.isNotBlank() } ?: "Server ${idx + 1}"
+                                val tags = override?.tags?.takeIf { it.isNotBlank() }
+                                Button(
+                                    onClick = {
+                                        viewModel.selectProvider(provider)
+                                        showServerDialog = false
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .then(if (idx == 0) Modifier.focusRequester(serverFirstFocusRequester) else Modifier),
+                                    colors = ButtonDefaults.colors(
+                                        containerColor = if (isSelected) {
+                                            NuvioTheme.colors.Secondary.copy(alpha = 0.25f)
+                                        } else {
+                                            Color.White.copy(alpha = 0.08f)
+                                        },
+                                        focusedContainerColor = Color.White,
+                                        contentColor = NuvioTheme.colors.TextPrimary,
+                                        focusedContentColor = Color.Black,
+                                    ),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
+                                            if (tags != null) {
+                                                Text(
+                                                    text = tags,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = NuvioTheme.colors.TextSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        if (isSelected) {
+                                            Icon(Icons.Default.Check, contentDescription = "Selected", modifier = Modifier.size(18.dp))
+                                        }
                                     }
                                 }
                             }

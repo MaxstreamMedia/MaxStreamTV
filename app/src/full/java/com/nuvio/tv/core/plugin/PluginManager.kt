@@ -444,6 +444,13 @@ class PluginManager @Inject constructor(
             return Result.success(existingRepo)
         }
 
+        val allowedPlugins = parseResult.plugins.filter { entry ->
+            com.nuvio.tv.ui.screens.omni.OmniSourceOverridesRepository.isAllowed(
+                scraperId = entry.internalName,
+                name = entry.name,
+                repoUrl = repoUrl,
+            )
+        }
         val repo = PluginRepository(
             id = UUID.randomUUID().toString(),
             name = parseResult.name,
@@ -451,14 +458,14 @@ class PluginManager @Inject constructor(
             description = parseResult.description,
             enabled = true,
             lastUpdated = System.currentTimeMillis(),
-            scraperCount = parseResult.plugins.size,
+            scraperCount = allowedPlugins.size,
             type = RepositoryType.EXTERNAL_DEX
         )
 
         dataStore.addRepository(repo)
-        downloadDexExtensions(repo.id, parseResult.plugins)
+        downloadDexExtensions(repo.id, allowedPlugins)
 
-        Log.d(TAG, "External repository added: ${repo.name} with ${parseResult.plugins.size} extensions")
+        Log.d(TAG, "External repository added: ${repo.name} with ${allowedPlugins.size} extensions")
         triggerRemoteSync()
         return Result.success(repo)
     }

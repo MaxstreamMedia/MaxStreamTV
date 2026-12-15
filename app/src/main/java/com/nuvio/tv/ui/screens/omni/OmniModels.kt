@@ -4,6 +4,8 @@ data class OmniProviderInfo(
     val scraperId: String,
     val name: String,
     val language: String = "",
+    val iconUrl: String? = null,
+    val repositoryId: String? = null,
 )
 
 data class OmniMediaItem(

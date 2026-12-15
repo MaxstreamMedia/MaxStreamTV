@@ -51,6 +51,8 @@ class OmniBridgeImpl @Inject constructor(
                     scraperId = scraper.id,
                     name = scraper.name,
                     language = scraper.contentLanguage.firstOrNull().orEmpty(),
+                    iconUrl = scraper.logo,
+                    repositoryId = scraper.repositoryId,
                 )
             }
     }
