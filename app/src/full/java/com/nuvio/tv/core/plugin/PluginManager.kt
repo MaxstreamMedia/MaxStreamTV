@@ -329,9 +329,10 @@ class PluginManager @Inject constructor(
             if (existingRepository != null) {
                 return@withContext Result.success(existingRepository)
             }
-            val filename = sanitizedUrl.substringAfterLast("/")
-            val isExplicitJsonFile = filename.endsWith(".json", ignoreCase = true)
-                    && !filename.equals("manifest.json", ignoreCase = true)
+            val filename = sanitizedUrl.substringBefore("#").substringAfterLast("/")
+            val isExplicitJsonFile = (filename.endsWith(".json", ignoreCase = true)
+                    && !filename.equals("manifest.json", ignoreCase = true)) ||
+                    filename.endsWith(".cs3", ignoreCase = true)
 
             // If the URL points to a specific .json file (not manifest.json),
             // try external format first to avoid a wasted 404 on the NuvioTV path.
