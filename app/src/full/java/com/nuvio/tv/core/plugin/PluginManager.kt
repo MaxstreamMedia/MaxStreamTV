@@ -201,8 +201,9 @@ class PluginManager @Inject constructor(
      */
     private fun canonicalizeRepoUrl(url: String): String {
         val trimmed = sanitizeScheme(url).trimEnd('/')
-        // If URL already ends with a .json file, it's likely an external repo URL — keep as-is
-        if (trimmed.substringAfterLast("/").endsWith(".json", ignoreCase = true)) {
+        val lastSegment = trimmed.substringBefore("#").substringAfterLast("/")
+        // If URL already ends with a .json or .cs3 file, it's an external repo/plugin URL — keep as-is
+        if (lastSegment.endsWith(".json", ignoreCase = true) || lastSegment.endsWith(".cs3", ignoreCase = true)) {
             return trimmed
         }
         // Otherwise canonicalize as NuvioTV manifest
