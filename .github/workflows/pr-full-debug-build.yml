@@ -72,9 +72,10 @@ jobs:
             echo "NUVIO_RELEASE_KEY_ALIAS=${ALIAS}"
             echo "NUVIO_RELEASE_KEY_PASSWORD=${KEY_PASS}"
             echo "NUVIO_RELEASE_STORE_PASSWORD=${STORE_PASS}"
+            echo "CI_USE_DEBUG_SIGNING=false"
           } >> "$GITHUB_ENV"
 
-          VERSION_CODE=$((2000 + GITHUB_RUN_NUMBER))
+          VERSION_CODE=$((10000 + GITHUB_RUN_NUMBER))
           VERSION_NAME="1.2.${GITHUB_RUN_NUMBER}"
           echo "MAXSTREAM_VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_ENV"
           echo "MAXSTREAM_VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
