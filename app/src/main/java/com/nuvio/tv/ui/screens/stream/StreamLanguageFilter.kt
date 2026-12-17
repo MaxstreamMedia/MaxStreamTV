@@ -91,6 +91,31 @@ internal fun collectTvLanguageCounts(streams: List<Stream>): Map<TvStreamLanguag
     return counts
 }
 
+private val TV_FAST_CACHED_REGEX = Regex("""(\[RD\+\]|\[AD\+\]|\[PM\+\]|\[TB\+\]|\[DL\+\]|⚡|\bcached\b|\binstant\b)""", RegexOption.IGNORE_CASE)
+private val TV_SEEDER_COUNT_REGEX = Regex("""(?:👤|👥|seeders?:?)\s*(\d+)""", RegexOption.IGNORE_CASE)
+
+internal fun isTvFastLink(stream: Stream): Boolean {
+    val url = stream.url.orEmpty()
+    if (url.startsWith("http", ignoreCase = true) && stream.infoHash.isNullOrBlank()) {
+        return true
+    }
+    val text = listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ")
+    if (TV_FAST_CACHED_REGEX.containsMatchIn(text)) return true
+    val seeders = TV_SEEDER_COUNT_REGEX.find(text)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+    return seeders >= 15
+}
+
+internal fun isTvVerifiedLink(stream: Stream): Boolean {
+    if (isTvFastLink(stream)) return true
+    val source = stream.addonName.lowercase()
+    return source.contains("torrentio") ||
+        source.contains("mediafusion") ||
+        source.contains("comet") ||
+        source.contains("knightcrawler") ||
+        source.contains("nuvio") ||
+        source.contains("maxstream")
+}
+
 internal fun applyTvLanguageSortAndFilter(
     streams: List<Stream>,
     selectedLanguage: TvStreamLanguageOption?,
@@ -106,16 +131,20 @@ internal fun applyTvLanguageSortAndFilter(
         streams.filter { selectedLanguage in detectTvStreamLanguages(it) }
     }
 
-    if (primary == null && secondary == null) return filtered
-
     return filtered.sortedBy { stream ->
         val langs = detectTvStreamLanguages(stream)
-        when {
+        val langRank = when {
             primary != null && primary in langs -> 0
             secondary != null && secondary in langs -> 1
             TvStreamLanguageOption.DUAL_AUDIO in langs -> 2
             else -> 3
         }
+        val speedRank = when {
+            isTvFastLink(stream) -> 0
+            isTvVerifiedLink(stream) -> 1
+            else -> 2
+        }
+        langRank * 10 + speedRank
     }
 }
 

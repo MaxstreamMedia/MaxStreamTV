@@ -126,7 +126,7 @@ fun AuthQrSignInScreen(
         }
     }
 
-    BackHandler {
+    BackHandler(enabled = !isOnboardingMode || isSignedIn) {
         leaveAuthScreen()
     }
 
