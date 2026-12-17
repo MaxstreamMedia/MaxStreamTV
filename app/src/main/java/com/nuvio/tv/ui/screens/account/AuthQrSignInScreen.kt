@@ -96,9 +96,8 @@ fun AuthQrSignInScreen(
     val fullAccount = uiState.authState as? AuthState.FullAccount
     val isSignedIn = fullAccount != null
     val isOnboardingMode = onContinue != null
-    var manualEmailMode by rememberSaveable { mutableStateOf(false) }
-    val useEmailLogin = viewModel.usesEmailPasswordLogin || manualEmailMode
-    val useQrLogin = !useEmailLogin
+    val useEmailLogin = true
+    val useQrLogin = false
     val isApproved = remember(uiState.qrLoginStatus) {
         uiState.qrLoginStatus?.contains("approved", ignoreCase = true) == true
     }
@@ -209,14 +208,10 @@ fun AuthQrSignInScreen(
                 isSignedIn = isSignedIn,
                 isOnboardingMode = isOnboardingMode,
                 useEmailLogin = useEmailLogin,
-                canToggleAuthMode = !isSignedIn && !viewModel.usesEmailPasswordLogin,
-                onToggleAuthMode = {
-                    manualEmailMode = !manualEmailMode
-                    if (manualEmailMode) {
-                        viewModel.clearQrLoginSession()
-                    }
-                },
+                canToggleAuthMode = false,
+                onToggleAuthMode = {},
                 onSignIn = viewModel::signIn,
+                onSignUp = viewModel::signUp,
                 onRefreshOrSignOut = {
                     if (isSignedIn) {
                         showSignOutConfirmation = true
@@ -332,6 +327,7 @@ private fun AuthQrLoginPane(
     canToggleAuthMode: Boolean = false,
     onToggleAuthMode: () -> Unit = {},
     onSignIn: (String, String) -> Unit,
+    onSignUp: (String, String) -> Unit = { _, _ -> },
     onRefreshOrSignOut: () -> Unit,
     onBackOrContinue: () -> Unit,
     initialFocusRequester: FocusRequester
@@ -375,6 +371,7 @@ private fun AuthQrLoginPane(
             AuthEmailLoginForm(
                 uiState = uiState,
                 onSignIn = onSignIn,
+                onSignUp = onSignUp,
                 initialFocusRequester = initialFocusRequester
             )
         } else {
@@ -472,14 +469,16 @@ private fun AuthQrLoginPane(
 private fun AuthEmailLoginForm(
     uiState: AccountUiState,
     onSignIn: (String, String) -> Unit,
+    onSignUp: (String, String) -> Unit,
     initialFocusRequester: FocusRequester
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    val canSignIn = email.isNotBlank() && password.isNotBlank() && !uiState.isLoading
+    var isSignUpMode by rememberSaveable { mutableStateOf(false) }
+    val canSubmit = email.isNotBlank() && password.isNotBlank() && !uiState.isLoading
     val submit = {
-        if (canSignIn) {
-            onSignIn(email.trim(), password)
+        if (canSubmit) {
+            if (isSignUpMode) onSignUp(email.trim(), password) else onSignIn(email.trim(), password)
         }
     }
 
@@ -506,7 +505,7 @@ private fun AuthEmailLoginForm(
         )
         Button(
             onClick = submit,
-            enabled = canSignIn,
+            enabled = canSubmit,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.colors(
                 containerColor = Color.White,
@@ -525,15 +524,38 @@ private fun AuthEmailLoginForm(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (uiState.isLoading) {
-                        stringResource(R.string.auth_email_signing_in)
-                    } else {
-                        stringResource(R.string.auth_email_sign_in)
+                    text = when {
+                        uiState.isLoading && isSignUpMode -> "Creating account..."
+                        uiState.isLoading -> stringResource(R.string.auth_email_signing_in)
+                        isSignUpMode -> "Create Account"
+                        else -> stringResource(R.string.auth_email_sign_in)
                     },
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center
                 )
             }
+        }
+        Button(
+            onClick = { isSignUpMode = !isSignUpMode },
+            enabled = !uiState.isLoading,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.colors(
+                containerColor = AuthSecondaryButtonBackground,
+                focusedContainerColor = Color.White,
+                contentColor = AuthTextPrimary,
+                focusedContentColor = Color.Black
+            ),
+            border = ButtonDefaults.border(
+                border = androidx.tv.material3.Border(
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AuthSecondaryButtonBorder),
+                    shape = RoundedCornerShape(16.dp)
+                )
+            )
+        ) {
+            Text(
+                text = if (isSignUpMode) "Already have an account? Sign In" else "New here? Create Account",
+                textAlign = TextAlign.Center
+            )
         }
         AuthTermsAcknowledgement()
         uiState.error?.takeIf { it.isNotBlank() }?.let { error ->
