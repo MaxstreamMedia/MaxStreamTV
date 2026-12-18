@@ -36,9 +36,13 @@ internal fun visibleSettingsCategories(
         SettingsCategory.ACCOUNT,
         SettingsCategory.PLAN,
         SettingsCategory.PROFILES -> isPrimaryProfile
-        SettingsCategory.CONTENT_DISCOVERY -> isAdmin
+        SettingsCategory.CONTENT_DISCOVERY,
+        SettingsCategory.INTEGRATION,
+        SettingsCategory.TRACKING,
+        SettingsCategory.ADVANCED,
+        SettingsCategory.LAYOUT -> isAdmin
         SettingsCategory.WATCH_PARTY -> isWatchPartyAvailable
-        SettingsCategory.DEBUG -> isDebugBuild && !isEssentialMode
+        SettingsCategory.DEBUG -> isAdmin && isDebugBuild && !isEssentialMode
         SettingsCategory.EXPERIENCE -> false
         else -> true
     }
