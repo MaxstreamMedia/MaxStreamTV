@@ -168,6 +168,20 @@ class AccountViewModel @Inject constructor(
         }
     }
 
+    fun signInWithGoogle() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            authManager.signInWithGoogle().fold(
+                onSuccess = {
+                    _uiState.update { it.copy(isLoading = false) }
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isLoading = false, error = userFriendlyError(e)) }
+                }
+            )
+        }
+    }
+
     fun generateSyncCode(pin: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }

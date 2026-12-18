@@ -355,6 +355,9 @@ open class MainActivity : ComponentActivity() {
     @Inject
     lateinit var postgrest: io.github.jan.supabase.postgrest.Postgrest
 
+    @Inject
+    lateinit var supabaseClient: io.github.jan.supabase.SupabaseClient
+
     private val pendingDeepLinkUrl = MutableStateFlow<String?>(null)
     private val pendingLaunchIntent = MutableStateFlow<Intent?>(null)
 
@@ -1457,6 +1460,10 @@ open class MainActivity : ComponentActivity() {
 
     private fun captureDeepLinkIntent(intent: Intent?) {
         val url = intent?.dataString?.trim()?.takeIf(String::isNotBlank) ?: return
+        if (url.startsWith("maxstream://auth-callback", ignoreCase = true)) {
+            runCatching { io.github.jan.supabase.auth.handleDeeplinks(supabaseClient, intent) }
+            return
+        }
         pendingDeepLinkUrl.value = url
     }
 

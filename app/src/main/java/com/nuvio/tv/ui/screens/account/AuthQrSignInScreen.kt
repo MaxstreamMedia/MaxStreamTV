@@ -212,6 +212,7 @@ fun AuthQrSignInScreen(
                 onToggleAuthMode = {},
                 onSignIn = viewModel::signIn,
                 onSignUp = viewModel::signUp,
+                onGoogleSignIn = viewModel::signInWithGoogle,
                 onRefreshOrSignOut = {
                     if (isSignedIn) {
                         showSignOutConfirmation = true
@@ -328,6 +329,7 @@ private fun AuthQrLoginPane(
     onToggleAuthMode: () -> Unit = {},
     onSignIn: (String, String) -> Unit,
     onSignUp: (String, String) -> Unit = { _, _ -> },
+    onGoogleSignIn: () -> Unit = {},
     onRefreshOrSignOut: () -> Unit,
     onBackOrContinue: () -> Unit,
     initialFocusRequester: FocusRequester
@@ -372,6 +374,7 @@ private fun AuthQrLoginPane(
                 uiState = uiState,
                 onSignIn = onSignIn,
                 onSignUp = onSignUp,
+                onGoogleSignIn = onGoogleSignIn,
                 initialFocusRequester = initialFocusRequester
             )
         } else {
@@ -470,6 +473,7 @@ private fun AuthEmailLoginForm(
     uiState: AccountUiState,
     onSignIn: (String, String) -> Unit,
     onSignUp: (String, String) -> Unit,
+    onGoogleSignIn: () -> Unit,
     initialFocusRequester: FocusRequester
 ) {
     var email by rememberSaveable { mutableStateOf("") }
@@ -554,6 +558,28 @@ private fun AuthEmailLoginForm(
         ) {
             Text(
                 text = if (isSignUpMode) "Already have an account? Sign In" else "New here? Create Account",
+                textAlign = TextAlign.Center
+            )
+        }
+        Button(
+            onClick = onGoogleSignIn,
+            enabled = !uiState.isLoading,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.colors(
+                containerColor = AuthSecondaryButtonBackground,
+                focusedContainerColor = Color.White,
+                contentColor = AuthTextPrimary,
+                focusedContentColor = Color.Black
+            ),
+            border = ButtonDefaults.border(
+                border = androidx.tv.material3.Border(
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AuthSecondaryButtonBorder),
+                    shape = RoundedCornerShape(16.dp)
+                )
+            )
+        ) {
+            Text(
+                text = "Continue with Google",
                 textAlign = TextAlign.Center
             )
         }

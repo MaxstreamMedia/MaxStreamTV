@@ -16,6 +16,7 @@ import com.nuvio.tv.domain.model.AuthState
 import com.nuvio.tv.domain.model.ServerConfiguration
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.Postgrest
 import io.ktor.client.plugins.ClientRequestException
@@ -253,6 +254,17 @@ class AuthManager @Inject constructor(
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e(TAG, "Sign in failed", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun signInWithGoogle(): Result<Unit> {
+        return try {
+            auth.signInWith(Google)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.e(TAG, "Google sign in failed", e)
             Result.failure(e)
         }
     }

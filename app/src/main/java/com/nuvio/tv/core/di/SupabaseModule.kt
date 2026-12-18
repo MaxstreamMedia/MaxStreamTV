@@ -111,6 +111,8 @@ object SupabaseModule {
                 }
             }
             install(Auth) {
+                scheme = "maxstream"
+                host = "auth-callback"
                 alwaysAutoRefresh = true
                 autoLoadFromStorage = true
                 autoSaveToStorage = true
