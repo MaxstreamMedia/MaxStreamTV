@@ -787,6 +787,26 @@ class PluginManager @Inject constructor(
         episode: Int? = null,
         priorityBingeGroup: String? = null,
         preferredPluginOnly: Boolean = false
+    ): Flow<Pair<ScraperInfo, List<LocalScraperResult>>> = executeScrapersStreaming(
+        tmdbId = tmdbId,
+        mediaType = mediaType,
+        season = season,
+        episode = episode,
+        priorityBingeGroup = priorityBingeGroup,
+        preferredPluginOnly = preferredPluginOnly,
+        fallbackTitle = null,
+        fallbackYear = null
+    )
+
+    fun executeScrapersStreaming(
+        tmdbId: String,
+        mediaType: String,
+        season: Int? = null,
+        episode: Int? = null,
+        priorityBingeGroup: String? = null,
+        preferredPluginOnly: Boolean = false,
+        fallbackTitle: String?,
+        fallbackYear: Int?
     ): Flow<Pair<ScraperInfo, List<LocalScraperResult>>> = channelFlow {
         val enabledList = enabledScrapers.first().filter { it.supportsType(mediaType) }
         
@@ -806,7 +826,7 @@ class PluginManager @Inject constructor(
             Log.d(TAG, "Trying preferred plugin first: ${preferred.name}")
             preloadDexExtractors(listOf(preferred))
             val results = try {
-                executeScraperWithSingleFlight(preferred, tmdbId, mediaType, season, episode)
+                executeScraperWithSingleFlight(preferred, tmdbId, mediaType, season, episode, fallbackTitle, fallbackYear)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -829,7 +849,9 @@ class PluginManager @Inject constructor(
             tmdbId = tmdbId,
             mediaType = mediaType,
             season = season,
-            episode = episode
+            episode = episode,
+            fallbackTitle = fallbackTitle,
+            fallbackYear = fallbackYear
         ) { scraper, results ->
             send(scraper to results)
         }
@@ -852,6 +874,8 @@ class PluginManager @Inject constructor(
         mediaType: String,
         season: Int?,
         episode: Int?,
+        fallbackTitle: String? = null,
+        fallbackYear: Int? = null,
         onResult: suspend (ScraperInfo, List<LocalScraperResult>) -> Unit
     ) {
         scrapers.forEachIndexed { index, scraper ->
@@ -860,7 +884,7 @@ class PluginManager @Inject constructor(
                     kotlinx.coroutines.delay(index * 60L)
                 }
                 try {
-                    val results = executeScraperWithSingleFlight(scraper, tmdbId, mediaType, season, episode)
+                    val results = executeScraperWithSingleFlight(scraper, tmdbId, mediaType, season, episode, fallbackTitle, fallbackYear)
                     if (results.isNotEmpty()) onResult(scraper, results)
                 } catch (e: CancellationException) {
                     throw e
@@ -879,7 +903,9 @@ class PluginManager @Inject constructor(
         tmdbId: String,
         mediaType: String,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        fallbackTitle: String? = null,
+        fallbackYear: Int? = null
     ): List<LocalScraperResult> {
         val cacheKey = "${scraper.id}:$tmdbId:$mediaType:$season:$episode"
         
@@ -897,7 +923,7 @@ class PluginManager @Inject constructor(
         return coroutineScope {
             val deferred = async {
                 scraperSemaphore.withPermit {
-                    executeScraper(scraper, tmdbId, mediaType, season, episode)
+                    executeScraper(scraper, tmdbId, mediaType, season, episode, fallbackTitle, fallbackYear)
                 }
             }
             
@@ -922,10 +948,12 @@ class PluginManager @Inject constructor(
         tmdbId: String,
         mediaType: String,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        fallbackTitle: String? = null,
+        fallbackYear: Int? = null
     ): List<LocalScraperResult> {
         return when (scraper.type) {
-            RepositoryType.EXTERNAL_DEX -> executeExternalDexScraper(scraper, tmdbId, mediaType, season, episode)
+            RepositoryType.EXTERNAL_DEX -> executeExternalDexScraper(scraper, tmdbId, mediaType, season, episode, fallbackTitle, fallbackYear)
             RepositoryType.NUVIO_JS -> executeJsScraper(scraper, tmdbId, mediaType, season, episode)
         }
     }
@@ -996,7 +1024,9 @@ class PluginManager @Inject constructor(
         tmdbId: String,
         mediaType: String,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        fallbackTitle: String? = null,
+        fallbackYear: Int? = null
     ): List<LocalScraperResult> {
         return try {
             Log.d(TAG, "Executing DEX scraper: ${scraper.name}")
@@ -1005,7 +1035,7 @@ class PluginManager @Inject constructor(
                 // Wrap on the low-priority pool for the same reason as the JS
                 // path: keep their CPU footprint out of ExoPlayer's way.
                 withContext(pluginDispatcher) {
-                    externalExtensionRunner.execute(scraper.id, tmdbId, mediaType, season, episode)
+                    externalExtensionRunner.execute(scraper.id, tmdbId, mediaType, season, episode, fallbackTitle, fallbackYear)
                 }
             }
             if (results == null) {

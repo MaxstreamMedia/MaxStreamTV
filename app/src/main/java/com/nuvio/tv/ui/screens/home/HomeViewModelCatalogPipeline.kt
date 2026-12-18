@@ -596,6 +596,11 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
     val heroSectionEnabled = _uiState.value.heroSectionEnabled
     val hideUnreleased = _uiState.value.hideUnreleasedContent
     val titlesSnapshot = customCatalogTitles
+    val watchedMovieIds = runCatching { watchProgressRepository.observeWatchedMovieIds().first() }.getOrDefault(emptySet())
+    val watchedSeriesIds = watchedSeriesStateHolder.fullyWatchedSeriesIds.value
+    val watchedContentIds = watchedMovieIds + watchedSeriesIds
+    val heroRandom = kotlin.random.Random(sessionHeroSeed)
+    val currentYear = LocalDate.now().year
 
     val (displayRows, baseHeroItems, baseGridItems, fullRowsFiltered) = withContext(Dispatchers.Default) {
         val rawRows = orderedKeys.mapNotNull { key ->
@@ -632,42 +637,29 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
         } else {
             emptyList()
         }
-        fun stableHeroCandidates(row: CatalogRow, candidates: kotlin.collections.Collection<MetaPreview>): List<MetaPreview> {
-            return candidates.sortedWith(
-                compareBy<MetaPreview> { stableHeroSortKey(row, it) }
-                    .thenBy { it.id }
-            )
-        }
-        fun slotShuffled(rows: List<CatalogRow>, filter: (MetaPreview) -> Boolean, currentOrder: List<String>): List<MetaPreview> {
-            val totalCatalogs = rows.size.coerceAtLeast(1)
-            val baseSlot = 7 / totalCatalogs
-            val remainder = 7 % totalCatalogs
-            val seen = mutableSetOf<String>()
-            val result = mutableListOf<MetaPreview>()
-            rows.forEachIndexed { index, row ->
-                val slot = baseSlot + if (index < remainder) 1 else 0
-                val existing = currentOrder.filter { id -> row.items.any { it.id == id } }
-                val byId = row.items.filter(filter).associateBy { it.id }
-                val ordered = existing.mapNotNull { byId[it] }
-                val new = stableHeroCandidates(
-                    row = row,
-                    candidates = byId.values.filter { it.id !in existing }
-                )
-                // Filter out duplicates but keep taking until slot is filled
-                val unique = (ordered + new).filter { seen.add(it.id) }
-                result += unique.take(slot)
-            }
-            return result
-        }
 
         val currentHeroOrder = heroItemOrder
 
-        val heroItemsFromSelectedCatalogs = slotShuffled(
-            selectedHeroRows, { it.hasHeroArtwork() }, currentHeroOrder
+        val heroItemsFromSelectedCatalogs = selectRandomizedMixedTvHeroItems(
+            rows = selectedHeroRows,
+            filter = { it.hasHeroArtwork() },
+            currentOrder = currentHeroOrder,
+            watchedIds = watchedContentIds,
+            currentYear = currentYear,
+            random = heroRandom,
         )
-        val fallbackHeroItemsFromSelectedCatalogs = slotShuffled(
-            selectedHeroRows, { true }, currentHeroOrder
-        )
+        val fallbackHeroItemsFromSelectedCatalogs = if (heroItemsFromSelectedCatalogs.isEmpty()) {
+            selectRandomizedMixedTvHeroItems(
+                rows = selectedHeroRows,
+                filter = { true },
+                currentOrder = currentHeroOrder,
+                watchedIds = watchedContentIds,
+                currentYear = currentYear,
+                random = heroRandom,
+            )
+        } else {
+            emptyList()
+        }
         // When orderedRows is empty (all catalogs disabled), include any
         // hero-only loaded catalogs as fallback hero sources.
         val allHeroFallbackRows = if (orderedRows.isNotEmpty()) {
@@ -683,9 +675,18 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                 nonOrderedRows
             }
         }
-        val fallbackHeroItemsWithArtwork = slotShuffled(
-            allHeroFallbackRows, { it.hasHeroArtwork() }, currentHeroOrder
-        )
+        val fallbackHeroItemsWithArtwork = if (heroItemsFromSelectedCatalogs.isEmpty() && fallbackHeroItemsFromSelectedCatalogs.isEmpty()) {
+            selectRandomizedMixedTvHeroItems(
+                rows = allHeroFallbackRows,
+                filter = { it.hasHeroArtwork() },
+                currentOrder = currentHeroOrder,
+                watchedIds = watchedContentIds,
+                currentYear = currentYear,
+                random = heroRandom,
+            )
+        } else {
+            emptyList()
+        }
 
         val computedHeroItems = when {
             heroItemsFromSelectedCatalogs.isNotEmpty() -> heroItemsFromSelectedCatalogs

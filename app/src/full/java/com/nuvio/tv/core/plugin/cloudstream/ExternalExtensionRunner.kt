@@ -63,7 +63,9 @@ class ExternalExtensionRunner @Inject constructor(
         tmdbId: String,
         mediaType: String,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        fallbackTitle: String? = null,
+        fallbackYear: Int? = null
     ): List<LocalScraperResult> = withContext(Dispatchers.IO) {
         extensionLoader.ensureExtractorsLoaded(listOf(scraperId))
 
@@ -74,7 +76,7 @@ class ExternalExtensionRunner @Inject constructor(
         }
 
         try {
-            executeInternal(api, tmdbId, mediaType, season, episode)
+            executeInternal(api, tmdbId, mediaType, season, episode, fallbackTitle, fallbackYear)
         } catch (e: Exception) {
             Log.e(TAG, "Extension ${api.name} failed: ${e.javaClass.simpleName}: ${e.message}", e)
             emptyList()
@@ -347,12 +349,14 @@ class ExternalExtensionRunner @Inject constructor(
         tmdbId: String,
         mediaType: String,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        fallbackTitle: String? = null,
+        fallbackYear: Int? = null
     ): List<LocalScraperResult> {
         if (api is TmdbProvider) {
             return executeTmdbProvider(api, tmdbId, mediaType, season, episode)
         }
-        return executeSearchBased(api, tmdbId, mediaType, season, episode)
+        return executeSearchBased(api, tmdbId, mediaType, season, episode, fallbackTitle, fallbackYear)
     }
 
     /**
@@ -479,20 +483,22 @@ class ExternalExtensionRunner @Inject constructor(
         tmdbId: String,
         mediaType: String,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        fallbackTitle: String? = null,
+        fallbackYear: Int? = null
     ): List<LocalScraperResult> {
         val contentType = when (mediaType.lowercase()) {
             "movie" -> ContentType.MOVIE
             else -> ContentType.SERIES
         }
         val enrichment = tmdbMetadataService.fetchEnrichment(tmdbId, contentType)
-        if (enrichment == null) {
-            Log.e(TAG, "Failed to fetch TMDB enrichment for $tmdbId")
+        val title = enrichment?.localizedTitle?.takeIf { it.isNotBlank() }
+            ?: fallbackTitle?.takeIf { it.isNotBlank() }
+        if (title == null) {
+            Log.e(TAG, "Failed to fetch TMDB enrichment for $tmdbId and no fallbackTitle provided")
             return emptyList()
         }
-
-        val title = enrichment.localizedTitle ?: return emptyList()
-        val year = enrichment.releaseInfo?.take(4)?.toIntOrNull()
+        val year = enrichment?.releaseInfo?.take(4)?.toIntOrNull() ?: fallbackYear
 
         // Build candidate titles for multi-language matching: primary localized title,
         // TMDB original title (often non-English for foreign content), plus alt titles
@@ -501,10 +507,11 @@ class ExternalExtensionRunner @Inject constructor(
         // each one against a Spanish/Portuguese/English provider wastes requests.
         val candidateTitles = buildList {
             add(title)
-            enrichment.originalTitle
+            enrichment?.originalTitle
                 ?.takeIf { it.isNotBlank() && !equalsIgnoreCase(it, title) }
                 ?.let(::add)
-            enrichment.alternativeTitles
+            enrichment?.alternativeTitles
+                .orEmpty()
                 .asSequence()
                 .filter { it.isNotBlank() && isLatinScript(it) }
                 .distinctBy { it.lowercase() }

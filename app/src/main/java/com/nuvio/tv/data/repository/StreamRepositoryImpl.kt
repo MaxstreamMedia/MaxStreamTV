@@ -111,7 +111,9 @@ class StreamRepositoryImpl @Inject constructor(
         priorityBingeGroup: String?,
         preferredPluginOnly: Boolean,
         continuePluginOnly: Boolean,
-        contentId: String?
+        contentId: String?,
+        fallbackTitle: String?,
+        fallbackYear: Int?
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
         val sourceConfiguration = captureSourceConfiguration()
         val isNativeServerRequest = serverStreams.isNativeRequest(videoId)
@@ -151,7 +153,9 @@ class StreamRepositoryImpl @Inject constructor(
                     priorityBingeGroup = priorityBingeGroup,
                     preferredPluginOnly = preferredPluginOnly,
                     continuePluginOnly = continuePluginOnly,
-                    contentId = contentId
+                    contentId = contentId,
+                    fallbackTitle = fallbackTitle,
+                    fallbackYear = fallbackYear
                 )
             }.map { result ->
                 // Cached results predate releases tried since: label and arrange them on every delivery.
@@ -256,7 +260,9 @@ class StreamRepositoryImpl @Inject constructor(
         priorityBingeGroup: String?,
         preferredPluginOnly: Boolean,
         continuePluginOnly: Boolean,
-        contentId: String? = null
+        contentId: String? = null,
+        fallbackTitle: String? = null,
+        fallbackYear: Int? = null
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
         emit(NetworkResult.Loading)
 
@@ -403,7 +409,7 @@ class StreamRepositoryImpl @Inject constructor(
 
                         val tmdbId = tmdbService.ensureTmdbId(videoId, type)
                         Log.d(TAG, "Video ID: $videoId -> TMDB ID: $tmdbId (type: $type)")
-                        val pluginRequest = buildPluginRequest(tmdbId, type, videoId)
+                        val pluginRequest = buildPluginRequest(tmdbId, type, videoId, fallbackTitle)
                             ?: return@launch
                         val (pluginSeason, pluginEpisode) = resolvePluginSeasonEpisode(
                             videoId = videoId,
@@ -419,6 +425,8 @@ class StreamRepositoryImpl @Inject constructor(
                                 episode = pluginEpisode,
                                 priorityBingeGroup = priorityBingeGroup,
                                 preferredPluginOnly = preferredPluginOnly,
+                                fallbackTitle = fallbackTitle,
+                                fallbackYear = fallbackYear,
                                 resultChannel = resultChannel
                             )
                         }
@@ -523,7 +531,12 @@ class StreamRepositoryImpl @Inject constructor(
         val source: String
     )
 
-    private fun buildPluginRequest(tmdbId: String?, type: String, videoId: String): PluginRequest? {
+    private fun buildPluginRequest(
+        tmdbId: String?,
+        type: String,
+        videoId: String,
+        fallbackTitle: String? = null
+    ): PluginRequest? {
         if (tmdbId != null) {
             return PluginRequest(
                 id = tmdbId,
@@ -532,7 +545,16 @@ class StreamRepositoryImpl @Inject constructor(
             )
         }
 
-        if (!videoId.canRunLocalPlugins()) return null
+        if (!videoId.canRunLocalPlugins()) {
+            if (!fallbackTitle.isNullOrBlank()) {
+                return PluginRequest(
+                    id = videoId,
+                    mediaType = normalizeTmdbPluginType(type),
+                    source = "TITLE_FALLBACK"
+                )
+            }
+            return null
+        }
 
         return PluginRequest(
             id = if (videoId.startsWith("kitsu:", ignoreCase = true)) {
@@ -611,6 +633,8 @@ class StreamRepositoryImpl @Inject constructor(
         episode: Int?,
         priorityBingeGroup: String?,
         preferredPluginOnly: Boolean,
+        fallbackTitle: String? = null,
+        fallbackYear: Int? = null,
         resultChannel: Channel<AddonStreams>
     ) {
         // Check if plugins are enabled
@@ -630,14 +654,28 @@ class StreamRepositoryImpl @Inject constructor(
             }
 
             // Collect streaming results from each scraper
-            pluginManager.executeScrapersStreaming(
-                tmdbId = pluginId,
-                mediaType = mediaType,
-                season = season,
-                episode = episode,
-                priorityBingeGroup = priorityBingeGroup,
-                preferredPluginOnly = preferredPluginOnly
-            ).collect { (scraper, results) ->
+            val streamFlow = if (fallbackTitle == null && fallbackYear == null) {
+                pluginManager.executeScrapersStreaming(
+                    tmdbId = pluginId,
+                    mediaType = mediaType,
+                    season = season,
+                    episode = episode,
+                    priorityBingeGroup = priorityBingeGroup,
+                    preferredPluginOnly = preferredPluginOnly
+                )
+            } else {
+                pluginManager.executeScrapersStreaming(
+                    tmdbId = pluginId,
+                    mediaType = mediaType,
+                    season = season,
+                    episode = episode,
+                    priorityBingeGroup = priorityBingeGroup,
+                    preferredPluginOnly = preferredPluginOnly,
+                    fallbackTitle = fallbackTitle,
+                    fallbackYear = fallbackYear
+                )
+            }
+            streamFlow.collect { (scraper, results) ->
                 if (results.isNotEmpty()) {
                     val addonName = scraper.pluginAddonName(groupByRepository, repositoriesById)
                     val addonStreams = AddonStreams(

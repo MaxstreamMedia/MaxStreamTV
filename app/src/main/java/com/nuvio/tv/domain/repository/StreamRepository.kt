@@ -29,7 +29,9 @@ interface StreamRepository {
         priorityBingeGroup: String? = null,
         preferredPluginOnly: Boolean = false,
         continuePluginOnly: Boolean = false,
-        contentId: String? = null
+        contentId: String? = null,
+        fallbackTitle: String? = null,
+        fallbackYear: Int? = null
     ): Flow<NetworkResult<List<AddonStreams>>>
 
     /**

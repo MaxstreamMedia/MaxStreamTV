@@ -74,12 +74,25 @@ class PluginManager {
         preferredPluginOnly: Boolean = false
     ): Flow<Pair<ScraperInfo, List<LocalScraperResult>>> = emptyFlow()
 
+    fun executeScrapersStreaming(
+        tmdbId: String,
+        mediaType: String,
+        season: Int? = null,
+        episode: Int? = null,
+        priorityBingeGroup: String? = null,
+        preferredPluginOnly: Boolean = false,
+        fallbackTitle: String?,
+        fallbackYear: Int?
+    ): Flow<Pair<ScraperInfo, List<LocalScraperResult>>> = emptyFlow()
+
     suspend fun executeScraper(
         scraper: ScraperInfo,
         tmdbId: String,
         mediaType: String,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        fallbackTitle: String? = null,
+        fallbackYear: Int? = null
     ): List<LocalScraperResult> = emptyList()
 
     suspend fun testScraper(scraperId: String): Result<Pair<List<LocalScraperResult>, TestDiagnostics>> =

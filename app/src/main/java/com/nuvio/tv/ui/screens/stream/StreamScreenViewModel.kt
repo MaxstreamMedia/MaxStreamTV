@@ -858,6 +858,8 @@ class StreamScreenViewModel @Inject constructor(
             }
 
             val streamLoadInner = launch {
+                val fallbackTitle = (contentName ?: title).takeIf { it.isNotBlank() }
+                val fallbackYear = year?.let { Regex("(19|20)\\d{2}").find(it)?.value?.toIntOrNull() }
                 streamRepository.getStreamsFromAllAddons(
                     type = contentType,
                     videoId = videoId,
@@ -865,7 +867,9 @@ class StreamScreenViewModel @Inject constructor(
                     episode = episode,
                     forceRefresh = forceRefresh,
                     priorityBingeGroup = persistedBingeGroup,
-                    contentId = contentId
+                    contentId = contentId,
+                    fallbackTitle = fallbackTitle,
+                    fallbackYear = fallbackYear
                 ).collect { result ->
                     when (result) {
                         is NetworkResult.Success -> {
