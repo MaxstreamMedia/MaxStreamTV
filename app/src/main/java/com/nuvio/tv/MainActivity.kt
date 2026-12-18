@@ -1,6 +1,7 @@
 package com.nuvio.tv
 
 import com.nuvio.tv.ui.util.isRtlLayout
+import io.github.jan.supabase.auth.handleDeeplinks
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -1461,7 +1462,7 @@ open class MainActivity : ComponentActivity() {
     private fun captureDeepLinkIntent(intent: Intent?) {
         val url = intent?.dataString?.trim()?.takeIf(String::isNotBlank) ?: return
         if (url.startsWith("maxstream://auth-callback", ignoreCase = true)) {
-            runCatching { io.github.jan.supabase.auth.handleDeeplinks(supabaseClient, intent) }
+            runCatching { supabaseClient.handleDeeplinks(intent) }
             return
         }
         pendingDeepLinkUrl.value = url
