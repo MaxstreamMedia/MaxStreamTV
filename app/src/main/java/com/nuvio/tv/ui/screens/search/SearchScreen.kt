@@ -139,11 +139,14 @@ private val NAVIGATION_KEYS = setOf(
 @Composable
 fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
+    omniViewModel: com.nuvio.tv.ui.screens.omni.OmniViewModel = hiltViewModel(),
     onNavigateToDetail: (String, String, String) -> Unit,
     onNavigateToSeeAll: (catalogId: String, addonId: String, type: String) -> Unit = { _, _, _ -> },
-    onOpenDiscover: () -> Unit = {}
+    onOpenDiscover: () -> Unit = {},
+    onPlayOmniLink: (title: String, link: com.nuvio.tv.ui.screens.omni.OmniStreamLink, posterUrl: String?) -> Unit = { _, _, _ -> }
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val omniUiState by omniViewModel.uiState.collectAsState()
     val watchedMovieIds by viewModel.watchedMovieIds.collectAsState()
     val watchedSeriesIds by viewModel.watchedSeriesIds.collectAsState()
     val context = LocalContext.current
@@ -884,10 +887,25 @@ fun SearchScreen(
                                     lastFocusedRowKey = catalogKey
                                     saveSearchFocusForDetail(catalogKey)
                                     val clickedItem = catalogRow.items.firstOrNull { it.id == id }
-                                    val backdrop = viewModel.getCachedBackdrop(id, type)
-                                        ?: clickedItem?.backdropUrl
-                                    HeroBackdropState.update(backdrop)
-                                    onNavigateToDetail(id, type, addonBaseUrl)
+                                    if (id.startsWith("omni::")) {
+                                        val payload = id.removePrefix("omni::")
+                                        val scraperId = payload.substringBefore("::")
+                                        val itemUrl = payload.substringAfter("::")
+                                        omniViewModel.openItem(
+                                            com.nuvio.tv.ui.screens.omni.OmniMediaItem(
+                                                scraperId = scraperId,
+                                                title = clickedItem?.name ?: "",
+                                                url = itemUrl,
+                                                posterUrl = clickedItem?.poster,
+                                                type = type,
+                                            )
+                                        )
+                                    } else {
+                                        val backdrop = viewModel.getCachedBackdrop(id, type)
+                                            ?: clickedItem?.backdropUrl
+                                        HeroBackdropState.update(backdrop)
+                                        onNavigateToDetail(id, type, addonBaseUrl)
+                                    }
                                 },
                                 onItemLongPress = { item, addonBaseUrl ->
                                     posterOptionsRowKey = catalogKey
@@ -963,6 +981,86 @@ fun SearchScreen(
             onNavigateToDetail(id, type, addonBaseUrl)
         }
     )
+
+    val activeOmniItem = omniUiState.activeItem
+    if (activeOmniItem != null) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { omniViewModel.closeDetail() }
+        ) {
+            androidx.tv.material3.Surface(
+                shape = RoundedCornerShape(16.dp),
+                colors = androidx.tv.material3.SurfaceDefaults.colors(
+                    containerColor = com.nuvio.tv.ui.theme.NuvioColors.BackgroundElevated
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = omniUiState.activeDetail?.title ?: activeOmniItem.title,
+                        style = androidx.tv.material3.MaterialTheme.typography.headlineSmall,
+                        color = com.nuvio.tv.ui.theme.NuvioColors.TextPrimary
+                    )
+                    when {
+                        omniUiState.loadingDetail || omniUiState.loadingLinks -> {
+                            LoadingIndicator(modifier = Modifier.padding(24.dp))
+                        }
+                        !omniUiState.detailError.isNullOrBlank() && omniUiState.streamLinks.isEmpty() -> {
+                            Text(
+                                text = omniUiState.detailError.orEmpty(),
+                                color = com.nuvio.tv.ui.theme.NuvioColors.Error
+                            )
+                        }
+                        omniUiState.streamLinks.isNotEmpty() -> {
+                            androidx.compose.foundation.lazy.LazyColumn(
+                                modifier = Modifier.height(260.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(omniUiState.streamLinks.size) { index ->
+                                    val link = omniUiState.streamLinks[index]
+                                    Button(
+                                        onClick = {
+                                            val playTitle = omniUiState.activeDetail?.title ?: activeOmniItem.title
+                                            val playPoster = omniUiState.activeDetail?.posterUrl ?: activeOmniItem.posterUrl
+                                            omniViewModel.closeDetail()
+                                            onPlayOmniLink(playTitle, link, playPoster)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("${link.name} ${link.quality}".trim())
+                                    }
+                                }
+                            }
+                        }
+                        omniUiState.activeDetail?.episodes?.isNotEmpty() == true -> {
+                            val eps = omniUiState.activeDetail?.episodes.orEmpty()
+                            androidx.compose.foundation.lazy.LazyColumn(
+                                modifier = Modifier.height(260.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(eps.size) { index ->
+                                    val ep = eps[index]
+                                    Button(
+                                        onClick = { omniViewModel.loadEpisodeLinks(activeOmniItem.scraperId, ep.dataUrl) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(ep.name)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Button(onClick = { omniViewModel.closeDetail() }) {
+                        Text("Close")
+                    }
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)

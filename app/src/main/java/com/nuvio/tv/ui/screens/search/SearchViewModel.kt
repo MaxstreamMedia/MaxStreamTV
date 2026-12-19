@@ -59,6 +59,7 @@ class SearchViewModel @Inject constructor(
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
     private val serverCatalog: ServerCatalog,
+    private val omniBridge: com.nuvio.tv.ui.screens.omni.OmniBridge,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -636,7 +637,8 @@ class SearchViewModel @Inject constructor(
             // results and the placeholders below, which is the flash this screen used to show.
             _uiState.update { it.copy(isSearching = true, error = null, installedAddons = addons) }
 
-            if (searchTargets.isEmpty()) {
+            val hasOmni = omniBridge.isSupported && query.length >= 2
+            if (searchTargets.isEmpty() && !hasOmni) {
                 _uiState.update {
                     it.copy(
                         isSearching = false,
@@ -717,12 +719,81 @@ class SearchViewModel @Inject constructor(
                     loadCatalog(addon, catalog, query, generation)
                 }
             }
-            pendingCatalogResponses = jobs.size
-            activeSearchJobs = jobs
+            val omniProviders = if (hasOmni) {
+                com.nuvio.tv.ui.screens.omni.OmniSourceOverridesRepository.filterProviders(
+                    omniBridge.listProviders()
+                )
+            } else {
+                emptyList()
+            }
+            val omniSemaphore = kotlinx.coroutines.sync.Semaphore(4)
+            val omniJobs = omniProviders.mapIndexed { idx, provider ->
+                val override = com.nuvio.tv.ui.screens.omni.OmniSourceOverridesRepository.findOverride(
+                    provider.scraperId,
+                    provider.name
+                )
+                val label = override?.displayAlias?.takeIf { it.isNotBlank() } ?: "Server ${idx + 1}"
+                val key = catalogKey(
+                    addonId = "omni:${provider.scraperId}",
+                    addonBaseUrl = "omni://${provider.scraperId}",
+                    type = "movie",
+                    catalogId = "omni_search"
+                )
+                if (key !in catalogOrder) catalogOrder.add(key)
+                launch {
+                    omniSemaphore.withPermit {
+                        val items = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                            omniBridge.search(provider.scraperId, query).getOrNull()
+                        }.orEmpty()
+                        if (!isCurrentSearch(generation, query) || items.isEmpty()) return@withPermit
+                        val row = CatalogRow(
+                            addonId = "omni:${provider.scraperId}",
+                            addonName = label,
+                            addonBaseUrl = "omni://${provider.scraperId}",
+                            catalogId = "omni_search",
+                            catalogName = label,
+                            type = ContentType.MOVIE,
+                            rawType = "movie",
+                            items = items.map { item ->
+                                val contentType = if (item.type.equals("series", true) || item.type.equals("tv", true)) {
+                                    ContentType.SERIES
+                                } else {
+                                    ContentType.MOVIE
+                                }
+                                MetaPreview(
+                                    id = "omni::${provider.scraperId}::${item.url}",
+                                    type = contentType,
+                                    rawType = contentType.toApiString(),
+                                    name = item.title,
+                                    poster = item.posterUrl,
+                                    posterShape = PosterShape.POSTER,
+                                    background = null,
+                                    logo = null,
+                                    description = null,
+                                    releaseInfo = item.year?.toString(),
+                                    imdbRating = null,
+                                    genres = emptyList()
+                                )
+                            },
+                            isLoading = false,
+                            hasMore = false,
+                            currentPage = 0,
+                            supportsSkip = false,
+                            skipStep = 0,
+                            extraArgs = emptyMap()
+                        )
+                        catalogsMap[key] = row
+                        scheduleCatalogRowsUpdate()
+                    }
+                }
+            }
+            val allJobs = jobs + omniJobs
+            pendingCatalogResponses = allJobs.size
+            activeSearchJobs = allJobs
 
             // Wait for all jobs to complete so we can stop showing the global loading state.
             try {
-                jobs.joinAll()
+                allJobs.joinAll()
             } finally {
                 if (
                     generation == searchGeneration &&
