@@ -808,7 +808,15 @@ class PluginManager @Inject constructor(
         fallbackTitle: String?,
         fallbackYear: Int?
     ): Flow<Pair<ScraperInfo, List<LocalScraperResult>>> = channelFlow {
-        val enabledList = enabledScrapers.first().filter { it.supportsType(mediaType) }
+        val repoUrlById = dataStore.repositories.first().associate { it.id to it.url }
+        val enabledList = enabledScrapers.first().filter { scraper ->
+            scraper.supportsType(mediaType) &&
+                com.nuvio.tv.ui.screens.omni.OmniSourceOverridesRepository.isAllowed(
+                    scraperId = scraper.id,
+                    name = scraper.name,
+                    repoUrl = repoUrlById[scraper.repositoryId],
+                )
+        }
         
         if (enabledList.isEmpty() || !dataStore.pluginsEnabled.first()) {
             return@channelFlow

@@ -243,7 +243,8 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
             episode = episodeArg,
             forceRefresh = forceRefresh,
             priorityBingeGroup = currentStreamBingeGroup,
-            contentId = contentId
+            contentId = contentId,
+            fallbackTitle = state.title.takeIf { it.isNotBlank() }
         ).collect { result ->
             when (result) {
                 is NetworkResult.Success -> {

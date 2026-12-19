@@ -56,7 +56,8 @@ class UpdateViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val updateRepository: UpdateRepository,
     private val updatePreferences: UpdatePreferences,
-    private val downloadStore: UpdateDownloadStore
+    private val downloadStore: UpdateDownloadStore,
+    private val entitlementRepository: com.nuvio.tv.core.billing.EntitlementRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(UpdateUiState())
@@ -93,7 +94,8 @@ class UpdateViewModel @Inject constructor(
 
         updateCheckJob?.cancel()
         updateCheckJob = viewModelScope.launch {
-            val channel = _uiState.value.updateChannel
+            val isAdmin = entitlementRepository.entitlement.value.isAdmin
+            val channel = if (isAdmin) _uiState.value.updateChannel else UpdateChannel.STABLE
             _uiState.update {
                 it.copy(
                     isChecking = true,
