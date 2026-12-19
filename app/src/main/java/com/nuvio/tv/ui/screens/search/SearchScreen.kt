@@ -985,7 +985,7 @@ fun SearchScreen(
     val activeOmniItem = omniUiState.activeItem
     if (activeOmniItem != null) {
         androidx.compose.ui.window.Dialog(
-            onDismissRequest = { omniViewModel.closeDetail() }
+            onDismissRequest = { omniViewModel.dismissDetail() }
         ) {
             androidx.tv.material3.Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -1026,7 +1026,7 @@ fun SearchScreen(
                                         onClick = {
                                             val playTitle = omniUiState.activeDetail?.title ?: activeOmniItem.title
                                             val playPoster = omniUiState.activeDetail?.posterUrl ?: activeOmniItem.posterUrl
-                                            omniViewModel.closeDetail()
+                                            omniViewModel.dismissDetail()
                                             onPlayOmniLink(playTitle, link, playPoster)
                                         },
                                         modifier = Modifier.fillMaxWidth()
@@ -1054,7 +1054,7 @@ fun SearchScreen(
                             }
                         }
                     }
-                    Button(onClick = { omniViewModel.closeDetail() }) {
+                    Button(onClick = { omniViewModel.dismissDetail() }) {
                         Text("Close")
                     }
                 }
