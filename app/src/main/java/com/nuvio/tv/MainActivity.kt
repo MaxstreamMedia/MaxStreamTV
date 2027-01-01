@@ -1118,29 +1118,6 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    LaunchedEffect(discoverLocation, currentRoute) {
-                        if (discoverLocation == null) return@LaunchedEffect
-                        val onDiscoverRoute = currentRoute == Screen.Discover.route ||
-                            currentRoute?.startsWith("${Screen.Discover.route}/") == true
-                        if (discoverLocation == DiscoverLocation.OFF && onDiscoverRoute) {
-                            val target = com.nuvio.tv.ui.components.resolveTvLandingRoute(Screen.Home.route, omniAvailable)
-                            navController.navigate(target) {
-                                popUpTo(navController.graph.startDestinationId) { saveState = false }
-                                launchSingleTop = true
-                            }
-                        }
-                    }
-
-                    LaunchedEffect(hideCalendar, currentRoute) {
-                        if (hideCalendar && currentRoute == Screen.Calendar.route) {
-                            val target = com.nuvio.tv.ui.components.resolveTvLandingRoute(Screen.Home.route, omniAvailable)
-                            navController.navigate(target) {
-                                popUpTo(navController.graph.startDestinationId) { saveState = false }
-                                launchSingleTop = true
-                            }
-                        }
-                    }
-
                     var omniAvailable by remember { mutableStateOf(false) }
                     var hasAutoSwitchedToOmni by remember { mutableStateOf(false) }
                     LaunchedEffect(currentRoute) {
@@ -1159,6 +1136,29 @@ open class MainActivity : ComponentActivity() {
                             }
                         } else if (!available && currentRoute == Screen.Omni.route) {
                             navController.navigate(Screen.Home.route) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = false }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+
+                    LaunchedEffect(discoverLocation, currentRoute) {
+                        if (discoverLocation == null) return@LaunchedEffect
+                        val onDiscoverRoute = currentRoute == Screen.Discover.route ||
+                            currentRoute?.startsWith("${Screen.Discover.route}/") == true
+                        if (discoverLocation == DiscoverLocation.OFF && onDiscoverRoute) {
+                            val target = com.nuvio.tv.ui.components.resolveTvLandingRoute(Screen.Home.route, omniAvailable)
+                            navController.navigate(target) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = false }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+
+                    LaunchedEffect(hideCalendar, currentRoute) {
+                        if (hideCalendar && currentRoute == Screen.Calendar.route) {
+                            val target = com.nuvio.tv.ui.components.resolveTvLandingRoute(Screen.Home.route, omniAvailable)
+                            navController.navigate(target) {
                                 popUpTo(navController.graph.startDestinationId) { saveState = false }
                                 launchSingleTop = true
                             }
