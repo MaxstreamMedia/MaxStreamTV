@@ -86,7 +86,10 @@ import com.nuvio.tv.ui.components.HeroCarousel
 import com.nuvio.tv.ui.screens.stream.LanguageFilterChipsRow
 import com.nuvio.tv.ui.screens.stream.StreamCard
 import com.nuvio.tv.ui.screens.stream.TvStreamLanguageOption
+import com.nuvio.tv.ui.screens.stream.TV_DEFAULT_MAX_TOTAL_CURATED_LINKS
+import com.nuvio.tv.ui.screens.stream.TV_FOUR_K_DISCLAIMER_MESSAGE
 import com.nuvio.tv.ui.screens.stream.applyTvLanguageSortAndFilter
+import com.nuvio.tv.ui.screens.stream.curateTvStreams
 import com.nuvio.tv.ui.screens.stream.collectTvLanguageCounts
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.StableList
@@ -339,22 +342,33 @@ fun OmniScreen(
                                 val linkByUrl = remember(tvStreamPairs) {
                                     tvStreamPairs.associate { (stream, link) -> (stream.url ?: stream.title.orEmpty()) to link }
                                 }
+                                var showAllOmniLinks by remember(uiState.streamLinks, selectedLanguageFilter) { mutableStateOf(false) }
                                 val tvStreams = remember(tvStreamPairs) { tvStreamPairs.map { it.first } }
                                 val languageCounts = remember(tvStreams) { collectTvLanguageCounts(tvStreams) }
-                                val visibleStreams = remember(tvStreams, selectedLanguageFilter) {
-                                    applyTvLanguageSortAndFilter(
+                                val curation = remember(tvStreams, selectedLanguageFilter, showAllOmniLinks) {
+                                    curateTvStreams(
                                         streams = tvStreams,
                                         selectedLanguage = selectedLanguageFilter,
                                         preferredAudioCode = null,
                                         secondaryAudioCode = null,
+                                        expanded = showAllOmniLinks,
                                     )
                                 }
+                                val visibleStreams = curation.streams
 
                                 LanguageFilterChipsRow(
                                     languageCounts = languageCounts,
                                     selectedLanguage = selectedLanguageFilter,
                                     onLanguageSelected = { selectedLanguageFilter = it },
                                 )
+                                if (curation.hasFourKVisible) {
+                                    Text(
+                                        text = TV_FOUR_K_DISCLAIMER_MESSAGE,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NuvioTheme.extendedColors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                    )
+                                }
 
                                 LazyColumn(
                                     modifier = Modifier.weight(1f),
@@ -375,6 +389,21 @@ fun OmniScreen(
                                                 onPlayLink(playTitle, link, playPoster)
                                             },
                                         )
+                                    }
+                                    if (curation.hiddenCount > 0 || (showAllOmniLinks && curation.totalAvailableCount > TV_DEFAULT_MAX_TOTAL_CURATED_LINKS)) {
+                                        item(key = "tv_omni_toggle_all_links") {
+                                            androidx.tv.material3.Button(
+                                                onClick = { showAllOmniLinks = !showAllOmniLinks },
+                                            ) {
+                                                Text(
+                                                    text = if (showAllOmniLinks) {
+                                                        "Show fewer links"
+                                                    } else {
+                                                        "Show all links (${curation.totalAvailableCount})"
+                                                    },
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
