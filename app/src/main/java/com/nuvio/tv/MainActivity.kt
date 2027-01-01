@@ -1118,12 +1118,37 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    var omniAvailable by remember { mutableStateOf(false) }
+                    var hasAutoSwitchedToOmni by remember { mutableStateOf(false) }
+                    LaunchedEffect(currentRoute) {
+                        val overrides = com.nuvio.tv.ui.screens.omni.OmniSourceOverridesRepository.refresh(postgrest)
+                        val allowed = com.nuvio.tv.ui.screens.omni.OmniSourceOverridesRepository.filterProviders(
+                            providers = omniBridge.listProviders(),
+                            list = overrides,
+                        )
+                        val available = omniBridge.isSupported && allowed.isNotEmpty()
+                        omniAvailable = available
+                        if (available && !hasAutoSwitchedToOmni && currentRoute == Screen.Home.route) {
+                            hasAutoSwitchedToOmni = true
+                            navController.navigate(Screen.Omni.route) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = false }
+                                launchSingleTop = true
+                            }
+                        } else if (!available && currentRoute == Screen.Omni.route) {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = false }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+
                     LaunchedEffect(discoverLocation, currentRoute) {
                         if (discoverLocation == null) return@LaunchedEffect
                         val onDiscoverRoute = currentRoute == Screen.Discover.route ||
                             currentRoute?.startsWith("${Screen.Discover.route}/") == true
                         if (discoverLocation == DiscoverLocation.OFF && onDiscoverRoute) {
-                            navController.navigate(Screen.Home.route) {
+                            val target = com.nuvio.tv.ui.components.resolveTvLandingRoute(Screen.Home.route, omniAvailable)
+                            navController.navigate(target) {
                                 popUpTo(navController.graph.startDestinationId) { saveState = false }
                                 launchSingleTop = true
                             }
@@ -1132,21 +1157,12 @@ open class MainActivity : ComponentActivity() {
 
                     LaunchedEffect(hideCalendar, currentRoute) {
                         if (hideCalendar && currentRoute == Screen.Calendar.route) {
-                            navController.navigate(Screen.Home.route) {
+                            val target = com.nuvio.tv.ui.components.resolveTvLandingRoute(Screen.Home.route, omniAvailable)
+                            navController.navigate(target) {
                                 popUpTo(navController.graph.startDestinationId) { saveState = false }
                                 launchSingleTop = true
                             }
                         }
-                    }
-
-                    var omniAvailable by remember { mutableStateOf(false) }
-                    LaunchedEffect(currentRoute) {
-                        val overrides = com.nuvio.tv.ui.screens.omni.OmniSourceOverridesRepository.refresh(postgrest)
-                        val allowed = com.nuvio.tv.ui.screens.omni.OmniSourceOverridesRepository.filterProviders(
-                            providers = omniBridge.listProviders(),
-                            list = overrides,
-                        )
-                        omniAvailable = omniBridge.isSupported && allowed.isNotEmpty()
                     }
 
                     val rootRoutes = remember(discoverLocation, hideCalendar, omniAvailable) {
@@ -1185,13 +1201,23 @@ open class MainActivity : ComponentActivity() {
                         omniAvailable
                     ) {
                         buildList {
-                            add(
-                                DrawerItem(
-                                    route = Screen.Home.route,
-                                    label = strNavHome,
-                                    icon = Icons.Default.Home
+                            if (omniAvailable) {
+                                add(
+                                    DrawerItem(
+                                        route = Screen.Omni.route,
+                                        label = "Omni Hub",
+                                        icon = Icons.Default.Home
+                                    )
                                 )
-                            )
+                            } else {
+                                add(
+                                    DrawerItem(
+                                        route = Screen.Home.route,
+                                        label = strNavHome,
+                                        icon = Icons.Default.Home
+                                    )
+                                )
+                            }
                             if (discoverLocation == DiscoverLocation.IN_SIDEBAR) {
                                 add(
                                     DrawerItem(
@@ -1211,8 +1237,8 @@ open class MainActivity : ComponentActivity() {
                             if (omniAvailable) {
                                 add(
                                     DrawerItem(
-                                        route = Screen.Omni.route,
-                                        label = "Omni",
+                                        route = Screen.Home.route,
+                                        label = strNavHome,
                                         icon = Icons.Default.Explore
                                     )
                                 )

@@ -13,8 +13,14 @@ enum class StartupDestination {
 fun startupDestinationForRoute(route: String?): StartupDestination = when (route) {
     null -> StartupDestination.Loading
     Screen.ExperienceModeSelection.route, Screen.LayoutSelection.route -> StartupDestination.Setup
-    Screen.Home.route -> StartupDestination.Home
+    Screen.Home.route, Screen.Omni.route -> StartupDestination.Home
     else -> StartupDestination.Content
+}
+
+fun resolveTvLandingRoute(requestedRoute: String, omniAvailable: Boolean): String = when {
+    requestedRoute == Screen.Home.route && omniAvailable -> Screen.Omni.route
+    requestedRoute == Screen.Omni.route && !omniAvailable -> Screen.Home.route
+    else -> requestedRoute
 }
 
 fun shouldShowStartupSplash(

@@ -1275,7 +1275,19 @@ private fun PlaybackNavHost(
                         Screen.CatalogSeeAll.createRoute(catalogId, addonId, type, fromSearch = true)
                     )
                 },
-                onOpenDiscover = { navController.navigate(Screen.Discover.route) }
+                onOpenDiscover = { navController.navigate(Screen.Discover.route) },
+                onPlayOmniLink = { title, link, posterUrl ->
+                    navController.navigate(
+                        Screen.Player.createRoute(
+                            streamUrl = link.url,
+                            title = title,
+                            streamName = link.name,
+                            headers = link.headers.takeIf { it.isNotEmpty() },
+                            contentType = "movie",
+                            poster = posterUrl,
+                        )
+                    )
+                }
             )
         }
 

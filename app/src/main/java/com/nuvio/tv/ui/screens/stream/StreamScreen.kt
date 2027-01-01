@@ -841,20 +841,24 @@ private fun RightStreamSection(
     var enter by remember { mutableStateOf(false) }
     var firstStreamFocusRequestId by remember { mutableStateOf(0) }
     var selectedLanguageFilter by remember { mutableStateOf<TvStreamLanguageOption?>(null) }
+    var showAllLinks by remember(selectedAddonFilter, selectedLanguageFilter) { mutableStateOf(false) }
     val languageCounts = remember(streams) { collectTvLanguageCounts(streams) }
-    val displayedStreams = remember(
+    val curation = remember(
         streams,
         selectedLanguageFilter,
         preferredAudioLanguage,
-        secondaryPreferredAudioLanguage
+        secondaryPreferredAudioLanguage,
+        showAllLinks,
     ) {
-        applyTvLanguageSortAndFilter(
+        curateTvStreams(
             streams = streams,
             selectedLanguage = selectedLanguageFilter,
             preferredAudioCode = preferredAudioLanguage,
-            secondaryAudioCode = secondaryPreferredAudioLanguage
+            secondaryAudioCode = secondaryPreferredAudioLanguage,
+            expanded = showAllLinks,
         )
     }
+    val displayedStreams = curation.streams
     var listHasFocus by remember { mutableStateOf(false) }
     var focusedStreamKeyInList by remember { mutableStateOf<String?>(null) }
     var userMovedFromFirstResult by remember { mutableStateOf(shouldRestoreFocusedStream) }
@@ -1029,6 +1033,15 @@ private fun RightStreamSection(
                     onLanguageSelected = { selectedLanguageFilter = it }
                 )
 
+                if (curation.hasFourKVisible) {
+                    Text(
+                        text = TV_FOUR_K_DISCLAIMER_MESSAGE,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NuvioTheme.extendedColors.textSecondary,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                    )
+                }
+
                 // Streams / loading / error / empty
                 Box(
                     modifier = Modifier
@@ -1077,6 +1090,20 @@ private fun RightStreamSection(
                                 onExpandStreams = onExpandStreams
                             )
                         }
+                    }
+                }
+                if (curation.hiddenCount > 0 || (showAllLinks && curation.totalAvailableCount > TV_DEFAULT_MAX_TOTAL_CURATED_LINKS)) {
+                    androidx.tv.material3.Button(
+                        onClick = { showAllLinks = !showAllLinks },
+                        modifier = Modifier.padding(top = 6.dp)
+                    ) {
+                        Text(
+                            text = if (showAllLinks) {
+                                "Show fewer links"
+                            } else {
+                                "Show all links (${curation.totalAvailableCount})"
+                            }
+                        )
                     }
                 }
             }

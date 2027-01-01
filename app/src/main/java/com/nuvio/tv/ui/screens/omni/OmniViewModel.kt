@@ -27,6 +27,8 @@ data class OmniUiState(
     val loadingDetail: Boolean = false,
     val streamLinks: List<OmniStreamLink> = emptyList(),
     val loadingLinks: Boolean = false,
+    val linksAttempted: Boolean = false,
+    val lastDataUrl: String? = null,
     val detailError: String? = null,
 )
 
@@ -133,6 +135,8 @@ class OmniViewModel @Inject constructor(
                 activeItem = item,
                 activeDetail = null,
                 streamLinks = emptyList(),
+                linksAttempted = false,
+                lastDataUrl = null,
                 detailError = null,
                 loadingDetail = true,
             )
@@ -158,16 +162,17 @@ class OmniViewModel @Inject constructor(
     }
 
     fun loadEpisodeLinks(scraperId: String, dataUrl: String) {
-        _uiState.update { it.copy(loadingLinks = true, detailError = null) }
+        _uiState.update { it.copy(loadingLinks = true, linksAttempted = false, lastDataUrl = dataUrl, detailError = null) }
         viewModelScope.launch {
             omniBridge.loadLinks(scraperId, dataUrl)
                 .onSuccess { links ->
-                    _uiState.update { it.copy(loadingLinks = false, streamLinks = links) }
+                    _uiState.update { it.copy(loadingLinks = false, linksAttempted = true, streamLinks = links) }
                 }
                 .onFailure { err ->
                     _uiState.update {
                         it.copy(
                             loadingLinks = false,
+                            linksAttempted = true,
                             detailError = err.message ?: "Failed to extract streams",
                         )
                     }
@@ -181,6 +186,8 @@ class OmniViewModel @Inject constructor(
                 activeItem = null,
                 activeDetail = null,
                 streamLinks = emptyList(),
+                linksAttempted = false,
+                lastDataUrl = null,
                 detailError = null,
                 loadingDetail = false,
                 loadingLinks = false,

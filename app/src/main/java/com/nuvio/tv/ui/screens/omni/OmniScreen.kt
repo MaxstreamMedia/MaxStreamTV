@@ -86,7 +86,10 @@ import com.nuvio.tv.ui.components.HeroCarousel
 import com.nuvio.tv.ui.screens.stream.LanguageFilterChipsRow
 import com.nuvio.tv.ui.screens.stream.StreamCard
 import com.nuvio.tv.ui.screens.stream.TvStreamLanguageOption
+import com.nuvio.tv.ui.screens.stream.TV_DEFAULT_MAX_TOTAL_CURATED_LINKS
+import com.nuvio.tv.ui.screens.stream.TV_FOUR_K_DISCLAIMER_MESSAGE
 import com.nuvio.tv.ui.screens.stream.applyTvLanguageSortAndFilter
+import com.nuvio.tv.ui.screens.stream.curateTvStreams
 import com.nuvio.tv.ui.screens.stream.collectTvLanguageCounts
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.StableList
@@ -269,15 +272,51 @@ fun OmniScreen(
                             }
                         }
                         uiState.detailError != null -> {
-                            Text(
-                                text = uiState.detailError.orEmpty(),
-                                color = Color(0xFFFF6E6E),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    text = uiState.detailError.orEmpty(),
+                                    color = Color(0xFFFF6E6E),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Button(
+                                        onClick = {
+                                            val retryUrl = uiState.lastDataUrl
+                                            if (!retryUrl.isNullOrBlank()) {
+                                                viewModel.loadEpisodeLinks(currentItem.scraperId, retryUrl)
+                                            } else {
+                                                viewModel.openItem(currentItem)
+                                            }
+                                        },
+                                    ) {
+                                        Text("Retry")
+                                    }
+                                    Button(
+                                        onClick = {
+                                            viewModel.dismissDetail()
+                                            showServerDialog = true
+                                        },
+                                    ) {
+                                        Text("Switch Server")
+                                    }
+                                }
+                            }
                         }
                         else -> {
                             val detail = uiState.activeDetail
                             if (detail != null && detail.episodes.isNotEmpty() && uiState.streamLinks.isEmpty() && !uiState.loadingLinks) {
+                                if (uiState.linksAttempted) {
+                                    Text(
+                                        text = "No playable sources found from $selectedServerLabel. Try another episode or switch servers.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NuvioTheme.colors.TextSecondary,
+                                    )
+                                }
                                 LazyColumn(
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -339,22 +378,33 @@ fun OmniScreen(
                                 val linkByUrl = remember(tvStreamPairs) {
                                     tvStreamPairs.associate { (stream, link) -> (stream.url ?: stream.title.orEmpty()) to link }
                                 }
+                                var showAllOmniLinks by remember(uiState.streamLinks, selectedLanguageFilter) { mutableStateOf(false) }
                                 val tvStreams = remember(tvStreamPairs) { tvStreamPairs.map { it.first } }
                                 val languageCounts = remember(tvStreams) { collectTvLanguageCounts(tvStreams) }
-                                val visibleStreams = remember(tvStreams, selectedLanguageFilter) {
-                                    applyTvLanguageSortAndFilter(
+                                val curation = remember(tvStreams, selectedLanguageFilter, showAllOmniLinks) {
+                                    curateTvStreams(
                                         streams = tvStreams,
                                         selectedLanguage = selectedLanguageFilter,
                                         preferredAudioCode = null,
                                         secondaryAudioCode = null,
+                                        expanded = showAllOmniLinks,
                                     )
                                 }
+                                val visibleStreams = curation.streams
 
                                 LanguageFilterChipsRow(
                                     languageCounts = languageCounts,
                                     selectedLanguage = selectedLanguageFilter,
                                     onLanguageSelected = { selectedLanguageFilter = it },
                                 )
+                                if (curation.hasFourKVisible) {
+                                    Text(
+                                        text = TV_FOUR_K_DISCLAIMER_MESSAGE,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NuvioTheme.extendedColors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                    )
+                                }
 
                                 LazyColumn(
                                     modifier = Modifier.weight(1f),
@@ -375,6 +425,63 @@ fun OmniScreen(
                                                 onPlayLink(playTitle, link, playPoster)
                                             },
                                         )
+                                    }
+                                    if (curation.hiddenCount > 0 || (showAllOmniLinks && curation.totalAvailableCount > TV_DEFAULT_MAX_TOTAL_CURATED_LINKS)) {
+                                        item(key = "tv_omni_toggle_all_links") {
+                                            androidx.tv.material3.Button(
+                                                onClick = { showAllOmniLinks = !showAllOmniLinks },
+                                            ) {
+                                                Text(
+                                                    text = if (showAllOmniLinks) {
+                                                        "Show fewer links"
+                                                    } else {
+                                                        "Show all links (${curation.totalAvailableCount})"
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (uiState.linksAttempted && (detail == null || detail.episodes.isEmpty())) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        text = "No playable sources found from $selectedServerLabel",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NuvioTheme.colors.TextPrimary,
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "This source may be blocked, offline, or missing an extractor. Try retrying or switching servers.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NuvioTheme.colors.TextSecondary,
+                                    )
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Button(
+                                            onClick = {
+                                                val retryUrl = uiState.lastDataUrl
+                                                if (!retryUrl.isNullOrBlank()) {
+                                                    viewModel.loadEpisodeLinks(currentItem.scraperId, retryUrl)
+                                                } else {
+                                                    viewModel.openItem(currentItem)
+                                                }
+                                            },
+                                        ) {
+                                            Text("Retry")
+                                        }
+                                        Button(
+                                            onClick = {
+                                                viewModel.dismissDetail()
+                                                showServerDialog = true
+                                            },
+                                        ) {
+                                            Text("Switch Server")
+                                        }
                                     }
                                 }
                             }
