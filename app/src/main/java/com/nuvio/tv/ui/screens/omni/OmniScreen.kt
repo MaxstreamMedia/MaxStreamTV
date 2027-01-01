@@ -272,15 +272,51 @@ fun OmniScreen(
                             }
                         }
                         uiState.detailError != null -> {
-                            Text(
-                                text = uiState.detailError.orEmpty(),
-                                color = Color(0xFFFF6E6E),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    text = uiState.detailError.orEmpty(),
+                                    color = Color(0xFFFF6E6E),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Button(
+                                        onClick = {
+                                            val retryUrl = uiState.lastDataUrl
+                                            if (!retryUrl.isNullOrBlank()) {
+                                                viewModel.loadEpisodeLinks(currentItem.scraperId, retryUrl)
+                                            } else {
+                                                viewModel.openItem(currentItem)
+                                            }
+                                        },
+                                    ) {
+                                        Text("Retry")
+                                    }
+                                    Button(
+                                        onClick = {
+                                            viewModel.dismissDetail()
+                                            showServerDialog = true
+                                        },
+                                    ) {
+                                        Text("Switch Server")
+                                    }
+                                }
+                            }
                         }
                         else -> {
                             val detail = uiState.activeDetail
                             if (detail != null && detail.episodes.isNotEmpty() && uiState.streamLinks.isEmpty() && !uiState.loadingLinks) {
+                                if (uiState.linksAttempted) {
+                                    Text(
+                                        text = "No playable sources found from $selectedServerLabel. Try another episode or switch servers.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NuvioTheme.colors.TextSecondary,
+                                    )
+                                }
                                 LazyColumn(
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -403,6 +439,48 @@ fun OmniScreen(
                                                     },
                                                 )
                                             }
+                                        }
+                                    }
+                                }
+                            } else if (uiState.linksAttempted && (detail == null || detail.episodes.isEmpty())) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        text = "No playable sources found from $selectedServerLabel",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NuvioTheme.colors.TextPrimary,
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "This source may be blocked, offline, or missing an extractor. Try retrying or switching servers.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NuvioTheme.colors.TextSecondary,
+                                    )
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Button(
+                                            onClick = {
+                                                val retryUrl = uiState.lastDataUrl
+                                                if (!retryUrl.isNullOrBlank()) {
+                                                    viewModel.loadEpisodeLinks(currentItem.scraperId, retryUrl)
+                                                } else {
+                                                    viewModel.openItem(currentItem)
+                                                }
+                                            },
+                                        ) {
+                                            Text("Retry")
+                                        }
+                                        Button(
+                                            onClick = {
+                                                viewModel.dismissDetail()
+                                                showServerDialog = true
+                                            },
+                                        ) {
+                                            Text("Switch Server")
                                         }
                                     }
                                 }
